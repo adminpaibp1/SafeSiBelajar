@@ -18,16 +18,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Siapkan Gradle 8.7
+      - name: Pasang Gradle Wrapper & Build APK
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build APK Debug (Siap Pasang di HP)
-        run: gradle assembleStandardDebug --no-daemon
+      - name: Jalankan Build APK Debug
+        run: |
+          gradle wrapper
+          ./gradlew assembleStandardDebug --stacktrace
 
       - name: Simpan File APK
         uses: actions/upload-artifact@v4
