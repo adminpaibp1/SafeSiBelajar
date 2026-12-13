@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_subtitle">Engine Kiosk Hardware BYOD Siap Digunakan</string>
+    <string name="launcher_status_standby">Status Kiosk: Siaga (Belum Terkunci)</string>
+    <string name="launcher_status_pinned">Status Kiosk: Terkunci Aman (Screen Pinning Aktif)</string>
+    <string name="launcher_btn_pin">Uji Kunci Layar BYOD</string>
+    <string name="launcher_btn_unpin">Lepas Kunci Layar</string>
+    <string name="launcher_deeplink_none">Deep-Link: Menunggu tautan sibelajarsma://exam</string>
+    <string name="exam_mode_sibelajar">SiBelajar Secure</string>
+    <string name="exam_mode_google_form">Google Form Exam</string>
+    <string name="exam_mode_generic">Generic Exam</string>
+    <string name="exam_btn_safe_reload">Muat Ulang Aman</string>
+    <string name="exam_btn_proctor_exit">Keluar / Pengawas</string>
+    <string name="exam_btn_safe_exit">Keluar Aman</string>
+    <string name="exam_banner_submitted">Jawaban ujian telah tercatat. Anda dapat keluar dengan aman.</string>
+    <string name="exam_banner_pinning_reminder">Sematkan Layar belum aktif. Aktifkan agar sesi ujian tetap aman.</string>
+    <string name="exam_btn_activate_pinning">Aktifkan Sematkan Layar</string>
+    <string name="exam_low_battery_format">Baterai %1$d%%</string>
+    <string name="offline_overlay_title">Koneksi Terputus Sesaat</string>
+    <string name="offline_overlay_message">Koneksi terputus sesaat. Jawaban Anda tetap aman tersimpan di memori HP.</string>
+    <string name="offline_overlay_auto_retry">Mencoba menyambungkan ulang otomatis setiap 3 detik…</string>
+    <string name="split_overlay_title">Layar Terbelah Terdeteksi</string>
+    <string name="split_overlay_message">Tutup aplikasi kedua atau jendela melayang agar layar ujian kembali penuh dan sesi Anda tetap aman.</string>
+    <string name="supervisor_pin_title">Verifikasi PIN Pengawas</string>
+    <string name="supervisor_pin_desc">Masukkan PIN Pengawas untuk membuka menu kendali darurat ujian.</string>
+    <string name="supervisor_pin_hint">PIN Pengawas</string>
+    <string name="supervisor_pin_wrong">PIN Pengawas tidak sesuai. Silakan coba lagi.</string>
+    <string name="supervisor_pin_btn_verify">Verifikasi</string>
+    <string name="supervisor_btn_cancel">Batal</string>
+    <string name="supervisor_menu_title">Menu Darurat Pengawas</string>
+    <string name="supervisor_menu_desc">Pilih tindakan pengawas tanpa perlu mematikan paksa HP siswa.</string>
+    <string name="supervisor_action_safe_exit">Keluar Aplikasi Secara Aman</string>
+    <string name="supervisor_action_safe_reload">Muat Ulang Aman (Simpan Jawaban)</string>
+    <string name="supervisor_action_wifi_settings">Atur Wi-Fi / Hotspot Darurat</string>
+    <string name="supervisor_wifi_unavailable">Panel pengaturan Wi-Fi tidak tersedia di perangkat ini.</string>
+    <string name="supervisor_action_change_pin">Ubah PIN Pengawas</string>
+    <string name="supervisor_new_pin_hint">PIN Baru (minimal 4 digit angka)</string>
+    <string name="supervisor_confirm_pin_hint">Ulangi PIN Baru</string>
+    <string name="supervisor_btn_save_pin">Simpan PIN Baru</string>
+    <string name="supervisor_pin_invalid_length">PIN harus terdiri dari minimal 4 digit angka.</string>
+    <string name="supervisor_pin_mismatch">Konfirmasi PIN baru tidak cocok.</string>
+    <string name="supervisor_pin_saved">PIN Pengawas berhasil diperbarui secara aman.</string>
+    <string name="supervisor_menu_btn_close">Tutup</string>
+
+    <!-- Tahap 4: Beranda Akademik, QR Scanner, Deep-Link, & Privasi UU PDP -->
+    <string name="launcher_tagline">Pendamping Ujian Aman untuk Siswa BYOD</string>
+    <string name="launcher_version_format">v%1$s</string>
+    <string name="launcher_btn_scan_qr">Scan QR Code Ujian</string>
+    <string name="launcher_saved_portal_title">Portal Sekolah Tersimpan</string>
+    <string name="launcher_btn_continue_portal">Lanjutkan ke Portal Tersimpan</string>
+    <string name="launcher_btn_clear_portal">Ganti</string>
+    <string name="launcher_manual_section_title">Masuk via Tautan Ujian</string>
+    <string name="launcher_manual_url_hint">Alamat portal sekolah atau Google Form</string>
+    <string name="launcher_btn_open_url">Buka Ujian</string>
+    <string name="launcher_manual_url_invalid">Tautan tidak valid atau menggunakan skema tidak aman. Gunakan alamat https:// yang benar.</string>
+    <string name="launcher_history_section_title">Riwayat Ujian Terakhir</string>
+    <string name="launcher_history_empty">Belum ada riwayat ujian. Pindai QR Code atau masukkan tautan ujian di atas.</string>
+    <string name="launcher_history_delete_cd">Hapus dari riwayat</string>
+    <string name="launcher_history_delete_label">Hapus</string>
+    <string name="launcher_pending_deeplink_title">Ujian Siap Dibuka (ID: %1$s)</string>
+    <string name="launcher_pending_deeplink_desc">Portal sekolah belum tersimpan di HP ini. Pindai QR Portal Sekolah terlebih dahulu agar Anda langsung diarahkan ke soal ujian.</string>
+    <string name="launcher_pending_deeplink_cancel">Batalkan</string>
+    <string name="launcher_btn_pin_settings">Pengaturan PIN Pengawas</string>
+    <string name="launcher_btn_privacy_about">Privasi (UU PDP) &amp; Hak Cipta</string>
+    <string name="launcher_pin_verify_for_settings">Masukkan PIN Pengawas saat ini untuk mengubah PIN keamanan.</string>
+    <string name="launcher_pin_change_title">Ubah PIN Pengawas</string>
+    <string name="launcher_pin_change_desc">Masukkan PIN baru minimal 4 digit angka. PIN disimpan aman menggunakan hash SHA-256.</string>
+    <string name="launcher_qr_invalid_result">QR Code tidak berisi tautan ujian HTTPS atau deep-link SafeSiBelajar yang valid.</string>
+
+    <string name="qr_title">Pindai QR Code Ujian</string>
+    <string name="qr_subtitle">Arahkan kamera ke QR Code portal sekolah atau Google Form dari pengawas.</string>
+    <string name="qr_btn_flash_on">Nyalakan Senter</string>
+    <string name="qr_btn_flash_off">Matikan Senter</string>
+    <string name="qr_btn_close">Kembali</string>
+    <string name="qr_flash_unavailable">Perangkat ini tidak memiliki lampu kilat (senter).</string>
+    <string name="qr_permission_title">Izin Kamera Diperlukan</string>
+    <string name="qr_permission_rationale">SafeSiBelajar hanya memerlukan kamera untuk memindai QR Code ujian secara offline. Aplikasi tidak pernah membaca foto, galeri, kontak, atau lokasi Anda.</string>
+    <string name="qr_permission_btn_grant">Izinkan Kamera</string>
+    <string name="qr_permission_btn_settings">Buka Pengaturan Aplikasi</string>
+
+    <string name="privacy_dialog_title">Privasi (UU PDP) &amp; Hak Cipta</string>
+    <string name="privacy_uupdp_heading">Komitmen Privasi &amp; Keamanan BYOD (UU PDP)</string>
+    <string name="privacy_uupdp_body">SafeSiBelajar dirancang khusus untuk perangkat pribadi siswa (BYOD). Aplikasi ini hanya mengunci fokus layar saat ujian berlangsung menggunakan Screen Pinning bawaan Android.\n\nSafeSiBelajar tidak pernah membaca foto, galeri, kontak, berkas penyimpanan, maupun lokasi Anda. Aplikasi ini tidak menggunakan MDM atau Device Owner sehingga aman dicopot kapan saja setelah ujian selesai.</string>
+    <string name="privacy_permissions_heading">Izin Minimalis yang Digunakan</string>
+    <string name="privacy_permissions_body">• Internet: Memuat halaman ujian SiBelajar, Google Form, atau CBT sekolah.\n• Kamera: Khusus memindai QR Code ujian secara 100% offline.\n• Anti-Overlay: Mencegah jendela melayang mengganggu layar ujian.</string>
+    <string name="privacy_copyright_heading">Hak Cipta &amp; Lisensi Resmi</string>
+    <string name="privacy_copyright_body">© 2026 SiBelajar Tech. All rights reserved.\nSafeSiBelajar — Pendamping Ujian Aman Anti-Lag.</string>
+    <string name="privacy_btn_close">Mengerti</string>
+
+    <!-- In-App Direct Auto-Update Checker (Tanpa Google Play Store) -->
+    <string name="update_dialog_title">Pembaruan Aplikasi Tersedia (v%1$s)</string>
+    <string name="update_dialog_default_changelog">Peningkatan keamanan ujian, kestabilan koneksi, dan perbaikan performa terbaru.</string>
+    <string name="update_btn_now">⬇️ Perbarui Sekarang</string>
+    <string name="update_btn_later">Nanti Saja</string>
+    <string name="update_download_title">Memperbarui SafeSiBelajar</string>
+    <string name="update_download_desc">Mengunduh paket pembaruan resmi…</string>
+    <string name="update_download_started">Mengunduh pembaruan SafeSiBelajar…</string>
+    <string name="update_download_failed">Gagal mengunduh pembaruan. Periksa koneksi internet Anda.</string>
+    <string name="update_install_failed">Tidak dapat membuka pemasang APK di perangkat ini.</string>
+</resources>

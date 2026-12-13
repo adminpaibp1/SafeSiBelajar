@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Emerald Islami (Primary) -->
+    <color name="emerald_primary">#047857</color>
+    <color name="emerald_primary_dark">#065F46</color>
+    <color name="emerald_primary_light">#34D399</color>
+    <color name="emerald_container_light">#D1FAE5</color>
+    <color name="emerald_container_dark">#064E3B</color>
+    <color name="emerald_on_container_light">#064E3B</color>
+    <color name="emerald_on_container_dark">#A7F3D0</color>
+
+    <!-- Gold Islami (Secondary / Accent) -->
+    <color name="gold_accent">#B45309</color>
+    <color name="gold_accent_light">#FBBF24</color>
+    <color name="gold_container_light">#FEF3C7</color>
+    <color name="gold_container_dark">#451A03</color>
+    <color name="gold_on_container_light">#78350F</color>
+    <color name="gold_on_container_dark">#FDE68A</color>
+
+    <!-- Slate Akademik (Neutral Surfaces & Typography) -->
+    <color name="slate_bg_light">#F8FAFC</color>
+    <color name="slate_surface_light">#FFFFFF</color>
+    <color name="slate_surface_variant_light">#F1F5F9</color>
+    <color name="slate_ink_light">#0F172A</color>
+    <color name="slate_muted_light">#475569</color>
+    <color name="slate_outline_light">#CBD5E1</color>
+
+    <color name="slate_bg_dark">#0B1120</color>
+    <color name="slate_surface_dark">#0F172A</color>
+    <color name="slate_surface_variant_dark">#1E293B</color>
+    <color name="slate_ink_dark">#F8FAFC</color>
+    <color name="slate_muted_dark">#94A3B8</color>
+    <color name="slate_outline_dark">#334155</color>
+
+    <!-- Semantic Status -->
+    <color name="status_error_light">#B91C1C</color>
+    <color name="status_error_dark">#F87171</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SafeSiBelajar" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/emerald_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/emerald_container_light</item>
+        <item name="colorOnPrimaryContainer">@color/emerald_on_container_light</item>
+
+        <item name="colorSecondary">@color/gold_accent</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/gold_container_light</item>
+        <item name="colorOnSecondaryContainer">@color/gold_on_container_light</item>
+
+        <item name="android:colorBackground">@color/slate_bg_light</item>
+        <item name="colorSurface">@color/slate_surface_light</item>
+        <item name="colorOnSurface">@color/slate_ink_light</item>
+        <item name="colorSurfaceVariant">@color/slate_surface_variant_light</item>
+        <item name="colorOnSurfaceVariant">@color/slate_muted_light</item>
+        <item name="colorOutline">@color/slate_outline_light</item>
+        <item name="colorError">@color/status_error_light</item>
+
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
