@@ -6,7 +6,8 @@
     android:layout_height="match_parent"
     android:background="?android:attr/colorBackground"
     android:clipToPadding="false"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:id="@+id/launcherContent"
@@ -14,11 +15,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="20dp"
-        android:paddingTop="20dp"
+        android:paddingTop="18dp"
         android:paddingEnd="20dp"
-        android:paddingBottom="28dp">
+        android:paddingBottom="16dp">
 
-        <!-- Header Resmi SafeSiBelajar + Versi Aplikasi -->
+        <!-- Header Zen Bersih: Logo + Judul SafeSiBelajar & Tombol PIN Pengawas Rahasia [ ⚙️ ] di Pojok Kanan Atas -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -27,15 +28,15 @@
 
             <ImageView
                 android:id="@+id/ivBrandLogo"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:contentDescription="@string/app_name"
                 android:src="@drawable/ic_launcher_safesibelajar" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
+                android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -51,28 +52,46 @@
                         android:layout_height="wrap_content"
                         android:text="@string/app_name"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="22sp"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvAppVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
                 </LinearLayout>
 
+                <!-- Dipertahankan untuk kompatibilitas ViewBinding, disembunyikan pada mode Zen Kiosk -->
                 <TextView
                     android:id="@+id/tvSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
                     android:text="@string/launcher_tagline"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                    android:textSize="12sp"
+                    android:visibility="gone" />
             </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupervisorPinSettings"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:contentDescription="@string/launcher_btn_pin_settings"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="@string/launcher_icon_pin_settings"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="17sp"
+                app:cornerRadius="12dp" />
         </LinearLayout>
 
         <!-- Kartu Petunjuk Deep-Link Menunggu Portal Sekolah -->
@@ -80,7 +99,7 @@
             android:id="@+id/cardPendingDeepLink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="14dp"
             android:visibility="gone"
             app:cardBackgroundColor="?attr/colorSecondaryContainer"
             app:cardCornerRadius="14dp"
@@ -92,7 +111,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <TextView
                     android:id="@+id/tvPendingDeepLinkTitle"
@@ -105,11 +124,11 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:lineSpacingExtra="2dp"
                     android:text="@string/launcher_pending_deeplink_desc"
                     android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCancelPendingDeepLink"
@@ -117,35 +136,54 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:minHeight="40dp"
+                    android:minHeight="36dp"
                     android:text="@string/launcher_pending_deeplink_cancel"
                     android:textColor="?attr/colorOnSecondaryContainer" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- CTA Utama: Scan QR Code Ujian -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnScanQr"
+        <!-- HERO SECTION ZEN: Kartu Gradasi Emerald-Gold Scan QR (Pas 1 Layar) -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:minHeight="56dp"
-            android:text="@string/launcher_btn_scan_qr"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            app:cornerRadius="14dp" />
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_hero_scan_qr"
+            android:orientation="vertical"
+            android:padding="18dp">
 
-        <!-- Kartu Akses Cepat Portal Sekolah Tersimpan (muncul otomatis bila sudah tersimpan) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanQr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:text="@string/launcher_btn_scan_qr"
+                android:textColor="@color/slate_ink_light"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/gold_accent_light"
+                app:cornerRadius="14dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/launcher_scan_qr_microcopy"
+                android:textColor="@color/emerald_on_container_dark"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Kartu Portal Sekolah Terhubung (Rapi tanpa teks mentah https:// panjang) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSavedPortal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="16dp"
             android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+            app:cardBackgroundColor="?attr/colorSurface"
             app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
-            app:strokeColor="?attr/colorPrimary"
+            app:strokeColor="?attr/colorOutline"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -165,8 +203,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/launcher_saved_portal_title"
-                        android:textColor="?attr/colorOnPrimaryContainer"
-                        android:textSize="12sp"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
@@ -175,11 +213,11 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minWidth="0dp"
-                        android:minHeight="36dp"
+                        android:minHeight="32dp"
                         android:paddingStart="8dp"
                         android:paddingEnd="8dp"
                         android:text="@string/launcher_btn_clear_portal"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -187,11 +225,11 @@
                     android:id="@+id/tvSavedPortalUrl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="middle"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
                     android:singleLine="true"
-                    android:textColor="?attr/colorOnPrimaryContainer"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnContinuePortal"
@@ -206,131 +244,150 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Kartu Input URL Manual Bersih -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Tombol Toggle Tipis Bergaris: Lipat Tautan Manual & Riwayat (Tertutup Default / Zero-Scroll) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnToggleManualAccordion"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
-            app:cardElevation="0dp"
+            android:minHeight="44dp"
+            android:text="@string/launcher_toggle_manual_collapsed"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="12dp"
             app:strokeColor="?attr/colorOutline"
-            app:strokeWidth="1dp">
+            app:strokeWidth="1dp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/launcher_manual_section_title"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/tilManualUrl"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:hint="@string/launcher_manual_url_hint"
-                    app:endIconMode="clear_text">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etManualUrl"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionGo"
-                        android:inputType="textUri"
-                        android:maxLines="1"
-                        android:singleLine="true" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnOpenManualUrl"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:minHeight="52dp"
-                    android:text="@string/launcher_btn_open_url"
-                    app:cornerRadius="12dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Daftar Riwayat Tautan Sekolah & Google Form -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Kontainer Collapsible Tautan Manual & Riwayat (semua View ID eksisting tetap utuh) -->
+        <LinearLayout
+            android:id="@+id/containerManualAndHistory"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="14dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/colorOutline"
-            app:strokeWidth="1dp">
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <LinearLayout
+            <!-- Kartu Input URL Manual Bersih -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/launcher_history_section_title"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvHistoryEmpty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:lineSpacingExtra="2dp"
-                    android:text="@string/launcher_history_empty"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
+                android:layout_marginTop="10dp"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutline"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:id="@+id/historyListContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-        <!-- Bar Utilitas Rapi: Pengaturan PIN Pengawas & Privasi UU PDP / Hak Cipta -->
-        <LinearLayout
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/launcher_manual_section_title"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/tilManualUrl"
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:hint="@string/launcher_manual_url_hint"
+                        app:endIconMode="clear_text">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etManualUrl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionGo"
+                            android:inputType="textUri"
+                            android:maxLines="1"
+                            android:singleLine="true" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenManualUrl"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:minHeight="52dp"
+                        android:text="@string/launcher_btn_open_url"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Daftar Riwayat Tautan Sekolah & Google Form -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="?attr/colorSurface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutline"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/launcher_history_section_title"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvHistoryEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/launcher_history_empty"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/historyListContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
+        <!-- Spacer Fleksibel agar Footer Institusional Menempel Rapi di Bawah Layar (Zero-Scroll Zen) -->
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- Footer Institusional Satu Baris (Tetap dapat diklik untuk Dialog Privasi UU PDP & Hak Cipta) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPrivacyAbout"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:orientation="vertical">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSupervisorPinSettings"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/launcher_btn_pin_settings"
-                app:cornerRadius="12dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPrivacyAbout"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:minHeight="48dp"
-                android:text="@string/launcher_btn_privacy_about" />
-        </LinearLayout>
+            android:layout_marginTop="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="36dp"
+            android:text="@string/launcher_btn_privacy_about"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="11sp" />
 
     </LinearLayout>
 

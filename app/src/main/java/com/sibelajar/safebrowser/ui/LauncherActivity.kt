@@ -116,6 +116,8 @@ class LauncherActivity : AppCompatActivity() {
 
     private fun setupHeader() {
         binding.tvAppVersion.text = getString(R.string.launcher_version_format, BuildConfig.VERSION_NAME)
+        binding.btnPrivacyAbout.text =
+            getString(R.string.launcher_footer_institutional_format, BuildConfig.VERSION_NAME)
     }
 
     private fun setupActions() {
@@ -151,6 +153,18 @@ class LauncherActivity : AppCompatActivity() {
             } else {
                 false
             }
+        }
+
+        binding.btnToggleManualAccordion.setOnClickListener {
+            val shouldExpand = binding.containerManualAndHistory.visibility != View.VISIBLE
+            binding.containerManualAndHistory.visibility = if (shouldExpand) View.VISIBLE else View.GONE
+            binding.btnToggleManualAccordion.setText(
+                if (shouldExpand) {
+                    R.string.launcher_toggle_manual_expanded
+                } else {
+                    R.string.launcher_toggle_manual_collapsed
+                }
+            )
         }
 
         binding.btnSupervisorPinSettings.setOnClickListener {
@@ -303,7 +317,7 @@ class LauncherActivity : AppCompatActivity() {
     private fun renderPortalAndHistory() {
         val savedPortal = PortalHistoryStore.getSavedPortalUrl(this)
         if (savedPortal != null) {
-            binding.tvSavedPortalUrl.text = savedPortal
+            binding.tvSavedPortalUrl.text = formatInstitutionalPortalLabel(savedPortal)
             binding.cardSavedPortal.visibility = View.VISIBLE
         } else {
             binding.cardSavedPortal.visibility = View.GONE
@@ -543,6 +557,19 @@ class LauncherActivity : AppCompatActivity() {
 
         activeDialog = dialog
         dialog.show()
+    }
+
+    private fun formatInstitutionalPortalLabel(rawUrl: String): String {
+        val cleanHost = runCatching { Uri.parse(rawUrl).host }
+            .getOrNull()
+            ?.removePrefix("www.")
+            ?.trim()
+            .orEmpty()
+        return if (cleanHost.isNotEmpty()) {
+            getString(R.string.launcher_saved_portal_institution_format, cleanHost)
+        } else {
+            getString(R.string.launcher_saved_portal_title)
+        }
     }
 
     private fun resolveThemeColor(attrResId: Int): Int {

@@ -7,12 +7,12 @@
     android:background="?android:attr/colorBackground"
     android:orientation="vertical">
 
-    <!-- Top Bar Minimalis SafeSiBelajar -->
+    <!-- Top Bar Ultra-Ramping 38dp Bebas URL SafeSiBelajar -->
     <LinearLayout
         android:id="@+id/examTopBar"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="?attr/colorSurface"
+        android:layout_height="38dp"
+        android:background="@color/slate_surface_dark"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
@@ -26,16 +26,16 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/exam_mode_sibelajar"
-            android:textColor="?attr/colorPrimary"
-            android:textSize="13sp"
+            android:textColor="@color/emerald_primary_light"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvLowBatteryIndicator"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:textColor="?attr/colorSecondary"
+            android:layout_marginEnd="6dp"
+            android:textColor="@color/gold_accent_light"
             android:textSize="11sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -44,30 +44,34 @@
             android:id="@+id/btnSafeReload"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="32dp"
+            android:contentDescription="@string/exam_btn_safe_reload"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="@string/exam_btn_safe_reload"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="12sp"
+            android:minWidth="36dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/exam_icon_reload"
+            android:textColor="@color/slate_ink_dark"
+            android:textSize="15sp"
             app:cornerRadius="8dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnProctorExit"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="@string/exam_btn_proctor_exit"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/exam_btn_proctor_exit"
-            android:textSize="12sp"
+            android:minWidth="38dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/exam_icon_proctor"
+            android:textColor="@color/gold_accent_light"
+            android:textSize="13sp"
+            app:backgroundTint="@color/slate_surface_variant_dark"
             app:cornerRadius="8dp" />
     </LinearLayout>
 
@@ -75,7 +79,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline" />
+        android:background="@color/slate_outline_dark" />
 
     <ProgressBar
         android:id="@+id/progressExamLoad"

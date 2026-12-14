@@ -6,9 +6,11 @@
     <string name="launcher_btn_pin">Uji Kunci Layar BYOD</string>
     <string name="launcher_btn_unpin">Lepas Kunci Layar</string>
     <string name="launcher_deeplink_none">Deep-Link: Menunggu tautan sibelajarsma://exam</string>
-    <string name="exam_mode_sibelajar">SiBelajar Secure</string>
-    <string name="exam_mode_google_form">Google Form Exam</string>
-    <string name="exam_mode_generic">Generic Exam</string>
+    <string name="exam_mode_sibelajar">🛡️ SafeSiBelajar Active</string>
+    <string name="exam_mode_google_form">🛡️ SafeSiBelajar · Form</string>
+    <string name="exam_mode_generic">🛡️ SafeSiBelajar Active</string>
+    <string name="exam_icon_reload">↻</string>
+    <string name="exam_icon_proctor">🔒</string>
     <string name="exam_btn_safe_reload">Muat Ulang Aman</string>
     <string name="exam_btn_proctor_exit">Keluar / Pengawas</string>
     <string name="exam_btn_safe_exit">Keluar Aman</string>
@@ -42,13 +44,17 @@
     <string name="supervisor_pin_saved">PIN Pengawas berhasil diperbarui secara aman.</string>
     <string name="supervisor_menu_btn_close">Tutup</string>
 
-    <!-- Tahap 4: Beranda Akademik, QR Scanner, Deep-Link, & Privasi UU PDP -->
+    <!-- Tahap 4: Beranda Akademik Zen Kiosk, QR Scanner, Deep-Link, & Privasi UU PDP -->
     <string name="launcher_tagline">Pendamping Ujian Aman untuk Siswa BYOD</string>
     <string name="launcher_version_format">v%1$s</string>
-    <string name="launcher_btn_scan_qr">Scan QR Code Ujian</string>
-    <string name="launcher_saved_portal_title">Portal Sekolah Tersimpan</string>
-    <string name="launcher_btn_continue_portal">Lanjutkan ke Portal Tersimpan</string>
+    <string name="launcher_btn_scan_qr">📷  Scan QR Code Ujian</string>
+    <string name="launcher_scan_qr_microcopy">Arahkan kamera ke QR Code Ujian</string>
+    <string name="launcher_saved_portal_title">🏫 Portal Sekolah Terhubung</string>
+    <string name="launcher_saved_portal_institution_format">%1$s</string>
+    <string name="launcher_btn_continue_portal">Lanjutkan ke Portal</string>
     <string name="launcher_btn_clear_portal">Ganti</string>
+    <string name="launcher_toggle_manual_collapsed">Buka via Tautan Manual / Riwayat Ujian ▾</string>
+    <string name="launcher_toggle_manual_expanded">Tutup Tautan Manual / Riwayat Ujian ▴</string>
     <string name="launcher_manual_section_title">Masuk via Tautan Ujian</string>
     <string name="launcher_manual_url_hint">Alamat portal sekolah atau Google Form</string>
     <string name="launcher_btn_open_url">Buka Ujian</string>
@@ -60,8 +66,10 @@
     <string name="launcher_pending_deeplink_title">Ujian Siap Dibuka (ID: %1$s)</string>
     <string name="launcher_pending_deeplink_desc">Portal sekolah belum tersimpan di HP ini. Pindai QR Portal Sekolah terlebih dahulu agar Anda langsung diarahkan ke soal ujian.</string>
     <string name="launcher_pending_deeplink_cancel">Batalkan</string>
+    <string name="launcher_icon_pin_settings">⚙️</string>
     <string name="launcher_btn_pin_settings">Pengaturan PIN Pengawas</string>
     <string name="launcher_btn_privacy_about">Privasi (UU PDP) &amp; Hak Cipta</string>
+    <string name="launcher_footer_institutional_format">© 2026 SiBelajar Tech • Dilindungi UU PDP • v%1$s</string>
     <string name="launcher_pin_verify_for_settings">Masukkan PIN Pengawas saat ini untuk mengubah PIN keamanan.</string>
     <string name="launcher_pin_change_title">Ubah PIN Pengawas</string>
     <string name="launcher_pin_change_desc">Masukkan PIN baru minimal 4 digit angka. PIN disimpan aman menggunakan hash SHA-256.</string>
