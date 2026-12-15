@@ -11,8 +11,8 @@ android {
         applicationId = "com.sibelajar.safebrowser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         // Restrict packaged locales to Indonesian & English to keep APK ~3 MB
         resourceConfigurations += listOf("id", "en")
