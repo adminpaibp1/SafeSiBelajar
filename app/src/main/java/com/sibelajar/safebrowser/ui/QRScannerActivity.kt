@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -14,7 +15,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.zxing.BarcodeFormat
 import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
@@ -25,7 +28,8 @@ import com.sibelajar.safebrowser.databinding.ActivityQrScannerBinding
 
 /**
  * Pemindai kamera QR Code instan 100% offline berbasis ZXing Android Embedded
- * tanpa Google Play Services, dilengkapi izin kamera runtime yang sopan dan tombol Senter.
+ * tanpa Google Play Services, dilengkapi viewfinder Emerald-Gold modern, izin kamera runtime yang sopan,
+ * dan tombol Senter (Flashlight) dinamis.
  */
 class QRScannerActivity : AppCompatActivity(), DecoratedBarcodeView.TorchListener {
 
@@ -68,16 +72,24 @@ class QRScannerActivity : AppCompatActivity(), DecoratedBarcodeView.TorchListene
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+
         binding = ActivityQrScannerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         applySystemBarInsets()
         hasFlashHardware = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
 
-        // Fokuskan decoder ke QR_CODE agar pemindaian di kelas berlangsung instan dan ringan
+        // Fokuskan decoder ke QR_CODE dan ganti laser merah bawaan ZXing dengan viewfinder Emerald-Gold modern
         binding.barcodeScannerView.barcodeView.decoderFactory =
             DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
         binding.barcodeScannerView.setStatusText("")
+        runCatching {
+            binding.barcodeScannerView.viewFinder.visibility = View.GONE
+        }
         binding.barcodeScannerView.setTorchListener(this)
 
         setupButtons()
@@ -163,12 +175,14 @@ class QRScannerActivity : AppCompatActivity(), DecoratedBarcodeView.TorchListene
     private fun showScannerUi() {
         binding.cameraPermissionCard.visibility = View.GONE
         binding.barcodeScannerView.visibility = View.VISIBLE
+        binding.qrViewfinderOverlay.visibility = View.VISIBLE
         binding.qrTopOverlay.visibility = View.VISIBLE
         binding.qrBottomControls.visibility = View.VISIBLE
     }
 
     private fun showPermissionRationaleUi(showSettingsButton: Boolean) {
         binding.cameraPermissionCard.visibility = View.VISIBLE
+        binding.qrViewfinderOverlay.visibility = View.GONE
         binding.btnOpenAppSettings.visibility = if (showSettingsButton) View.VISIBLE else View.GONE
     }
 
@@ -181,11 +195,23 @@ class QRScannerActivity : AppCompatActivity(), DecoratedBarcodeView.TorchListene
     override fun onTorchOn() {
         isTorchEnabled = true
         binding.btnToggleFlash.setText(R.string.qr_btn_flash_off)
+        binding.btnToggleFlash.setIconResource(R.drawable.ic_flashlight_off)
+        binding.btnToggleFlash.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.gold_accent_light))
+        val darkInk = ContextCompat.getColor(this, R.color.slate_ink_light)
+        binding.btnToggleFlash.setTextColor(darkInk)
+        binding.btnToggleFlash.iconTint = ColorStateList.valueOf(darkInk)
     }
 
     override fun onTorchOff() {
         isTorchEnabled = false
         binding.btnToggleFlash.setText(R.string.qr_btn_flash_on)
+        binding.btnToggleFlash.setIconResource(R.drawable.ic_flashlight_on)
+        binding.btnToggleFlash.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.slate_surface_variant_dark))
+        val whiteInk = ContextCompat.getColor(this, R.color.white)
+        binding.btnToggleFlash.setTextColor(whiteInk)
+        binding.btnToggleFlash.iconTint = ColorStateList.valueOf(whiteInk)
     }
 
     override fun onResume() {

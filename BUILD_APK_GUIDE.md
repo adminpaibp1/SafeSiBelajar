@@ -54,6 +54,10 @@ Build Release mengaktifkan `isMinifyEnabled = true` dan `isShrinkResources = tru
 5. Hasil APK siap sebar tersimpan di:
    `app/build/outputs/apk/standard/release/app-standard-release.apk`
 
+### Build Otomatis via GitHub Actions & `keystore.properties` (v1.0.2+):
+- `app/build.gradle.kts` mendukung penandatanganan otomatis melalui file lokal `keystore.properties` (di-ignore Git) atau *GitHub Repository Secrets* (`SAFESIBELAJAR_KEYSTORE_BASE64`, `SAFESIBELAJAR_KEYSTORE_PASSWORD`, `SAFESIBELAJAR_KEY_ALIAS`, `SAFESIBELAJAR_KEY_PASSWORD`).
+- Setiap push tag versi `v*` (misalnya `git tag v1.0.2 && git push origin v1.0.2`), workflow `.github/workflows/build-release-apk.yml` otomatis menjalankan `gradle assembleStandardRelease` dan melampirkan `SafeSiBelajar-v1.0.2.apk` ke GitHub Releases.
+
 ---
 
 ## 5. Kustomisasi White-Label (*Product Flavors*) untuk Sekolah Baru

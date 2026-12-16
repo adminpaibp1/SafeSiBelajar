@@ -7,8 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.sibelajar.safebrowser.BuildConfig
@@ -27,25 +30,29 @@ import java.net.URL
 /**
  * Pemeriksa & pemasang pembaruan APK langsung (In-App Direct Auto-Update) tanpa Google Play Store.
  * Menggunakan `HttpURLConnection` + Coroutines bawaan, `DownloadManager` resmi Android (dengan fallback
- * stream aman ke internal cache), serta pemasangan via `FileProvider` (`ACTION_VIEW` + `FLAG_GRANT_READ_URI_PERMISSION`).
+ * stream aman ke internal cache), verifikasi izin `canRequestPackageInstalls()` Android 8–14,
+ * serta pemasangan via `FileProvider` (`ACTION_VIEW` + `FLAG_GRANT_READ_URI_PERMISSION`).
  */
 object AppUpdateChecker {
 
     /**
-     * URL default manifest versi JSON (dapat diarahkan ke Raw GitHub Repo atau Supabase Storage Release).
+     * URL default manifest versi JSON resmi dari repositori GitHub SafeSiBelajar.
      * Format JSON:
-     * { "versionCode": 2, "versionName": "1.1.0", "apkUrl": "https://...", "changelog": "..." }
+     * { "versionCode": 3, "versionName": "1.0.2", "apkUrl": "https://...", "changelog": "..." }
      */
     const val DEFAULT_UPDATE_MANIFEST_URL =
-        "https://raw.githubusercontent.com/sibelajar-tech/safesibelajar-releases/main/version.json"
+        "https://raw.githubusercontent.com/adminpaibp1/SafeSiBelajar/main/version.json"
 
     private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     private const val APK_FILE_NAME = "SafeSiBelajar-update.apk"
     private const val CONNECT_TIMEOUT_MS = 6_000
     private const val READ_TIMEOUT_MS = 8_000
+    private const val RECEIVER_TIMEOUT_MS = 10 * 60_000L
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeDownloadReceiver: BroadcastReceiver? = null
+    private var activeReceiverCleanupRunnable: Runnable? = null
 
     data class UpdateManifest(
         val versionCode: Int,
@@ -177,6 +184,19 @@ object AppUpdateChecker {
         downloadViaHttpFallback(appContext, apkUrl, onDownloadStarted, onError)
     }
 
+    private fun unregisterActiveDownloadReceiver(appContext: Context) {
+        activeReceiverCleanupRunnable?.let { mainHandler.removeCallbacks(it) }
+        activeReceiverCleanupRunnable = null
+        activeDownloadReceiver?.let { existing ->
+            try {
+                appContext.unregisterReceiver(existing)
+            } catch (_: Throwable) {
+                // Abaikan bila receiver sudah dilepas
+            }
+        }
+        activeDownloadReceiver = null
+    }
+
     private fun registerDownloadCompletionReceiver(
         appContext: Context,
         downloadManager: DownloadManager,
@@ -184,16 +204,14 @@ object AppUpdateChecker {
         targetFile: File,
         onError: ((String) -> Unit)?
     ) {
+        unregisterActiveDownloadReceiver(appContext)
+
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 val completedId = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
                 if (completedId != expectedDownloadId) return
 
-                try {
-                    appContext.unregisterReceiver(this)
-                } catch (_: Throwable) {
-                    // Abaikan bila receiver sudah dilepas
-                }
+                unregisterActiveDownloadReceiver(appContext)
 
                 val query = DownloadManager.Query().setFilterById(expectedDownloadId)
                 var isSuccess = false
@@ -221,12 +239,20 @@ object AppUpdateChecker {
             }
         }
 
+        activeDownloadReceiver = receiver
         ContextCompat.registerReceiver(
             appContext,
             receiver,
             IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
             ContextCompat.RECEIVER_EXPORTED
         )
+
+        // Mencegah memory leak bila unduhan dibatalkan manual oleh user dari notifikasi sistem
+        val timeoutCleanup = Runnable {
+            unregisterActiveDownloadReceiver(appContext)
+        }
+        activeReceiverCleanupRunnable = timeoutCleanup
+        mainHandler.postDelayed(timeoutCleanup, RECEIVER_TIMEOUT_MS)
     }
 
     private fun downloadViaHttpFallback(
@@ -289,12 +315,34 @@ object AppUpdateChecker {
     }
 
     /**
-     * Memicu Intent `ACTION_VIEW` resmi Android menggunakan `FileProvider.getUriForFile`
-     * dengan MIME `application/vnd.android.package-archive` dan `FLAG_GRANT_READ_URI_PERMISSION`.
+     * Memeriksa izin `canRequestPackageInstalls()` pada Android 8.0+ (API 26+), lalu memicu Intent
+     * `ACTION_VIEW` resmi Android menggunakan `FileProvider.getUriForFile` dengan MIME
+     * `application/vnd.android.package-archive` dan `FLAG_GRANT_READ_URI_PERMISSION`.
      */
     fun triggerApkInstall(context: Context, apkFile: File): Boolean {
         return try {
             val appContext = context.applicationContext
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !appContext.packageManager.canRequestPackageInstalls()
+            ) {
+                postToMain {
+                    Toast.makeText(
+                        appContext,
+                        R.string.update_permission_required,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                val permissionIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${appContext.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                appContext.startActivity(permissionIntent)
+                return true
+            }
+
             val authority = "${appContext.packageName}.fileprovider"
             val apkUri = FileProvider.getUriForFile(appContext, authority, apkFile)
 

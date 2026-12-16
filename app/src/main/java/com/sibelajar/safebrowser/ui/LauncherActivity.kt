@@ -2,6 +2,7 @@
 package com.sibelajar.safebrowser.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
@@ -16,7 +17,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -38,8 +41,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Beranda Akademik SafeSiBelajar (DayNight Emerald-Gold & Slate Akademik).
- * Menyediakan pemindai QR instan, akses cepat Portal Sekolah tersimpan, input URL manual
- * dengan validasi HTTPS, riwayat tautan ujian, deep-link `sibelajarsma://exam`,
+ * Menyediakan pemindai QR instan, akses cepat Portal Sekolah tersimpan, kartu kesiapan BYOD,
+ * input URL manual dengan validasi HTTPS, riwayat tautan ujian, deep-link `sibelajarsma://exam`,
  * pengaturan PIN Pengawas, serta informasi Privasi (UU PDP) & Hak Cipta resmi.
  */
 class LauncherActivity : AppCompatActivity() {
@@ -66,6 +69,8 @@ class LauncherActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureEdgeToEdgeSystemBars()
+
         binding = ActivityLauncherBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -102,6 +107,16 @@ class LauncherActivity : AppCompatActivity() {
         activeDialog?.dismiss()
         activeDialog = null
         super.onDestroy()
+    }
+
+    private fun configureEdgeToEdgeSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val isNightMode =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isNightMode
+        controller.isAppearanceLightNavigationBars = !isNightMode
     }
 
     private fun applySafeWindowInsets() {
@@ -163,6 +178,13 @@ class LauncherActivity : AppCompatActivity() {
                     R.string.launcher_toggle_manual_expanded
                 } else {
                     R.string.launcher_toggle_manual_collapsed
+                }
+            )
+            binding.btnToggleManualAccordion.setIconResource(
+                if (shouldExpand) {
+                    R.drawable.ic_chevron_up
+                } else {
+                    R.drawable.ic_chevron_down
                 }
             )
         }
@@ -243,12 +265,15 @@ class LauncherActivity : AppCompatActivity() {
         val explicitUrlParam = dataUri.getQueryParameter("url")?.trim()?.takeIf { it.isNotEmpty() }
 
         // 1. Jika deep-link membawa parameter url=https://... yang tervalidasi aman, buka langsung
+        //    dan simpan otomatis sebagai Portal Sekolah bila bukan Google Form
         if (explicitUrlParam != null) {
             val safeExplicitUrl = PortalHistoryStore.normalizeUserInputUrl(explicitUrlParam)
             if (safeExplicitUrl != null && !UrlClassifier.isDangerousExternalUrl(safeExplicitUrl)) {
                 pendingExamId = null
                 renderPendingDeepLinkBanner()
-                launchExamSession(safeExplicitUrl, saveAsPrimaryPortal = false)
+                val isNonGoogleFormPortal =
+                    UrlClassifier.classifyUrl(safeExplicitUrl) != UrlClassifier.ExamMode.GOOGLE_FORM
+                launchExamSession(safeExplicitUrl, saveAsPrimaryPortal = isNonGoogleFormPortal)
                 return
             }
         }
@@ -319,8 +344,10 @@ class LauncherActivity : AppCompatActivity() {
         if (savedPortal != null) {
             binding.tvSavedPortalUrl.text = formatInstitutionalPortalLabel(savedPortal)
             binding.cardSavedPortal.visibility = View.VISIBLE
+            binding.cardReadyFirstRun.visibility = View.GONE
         } else {
             binding.cardSavedPortal.visibility = View.GONE
+            binding.cardReadyFirstRun.visibility = View.VISIBLE
         }
 
         val historyItems = PortalHistoryStore.getHistory(this)
@@ -447,10 +474,8 @@ class LauncherActivity : AppCompatActivity() {
         activeDialog?.dismiss()
         val menuBinding = DialogSupervisorMenuBinding.inflate(layoutInflater)
 
-        // Tampilkan khusus formulir ubah PIN tanpa tombol sesi ujian
-        if (menuBinding.root.childCount > 0) {
-            menuBinding.root.getChildAt(0).visibility = View.GONE
-        }
+        // Tampilkan khusus formulir ubah PIN tanpa tombol sesi ujian menggunakan ID eksplisit
+        menuBinding.tvSupervisorMenuDesc.visibility = View.GONE
         menuBinding.btnSupervisorSafeExit.visibility = View.GONE
         menuBinding.btnSupervisorSafeReload.visibility = View.GONE
         menuBinding.btnSupervisorWifiSettings.visibility = View.GONE

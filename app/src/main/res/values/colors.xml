@@ -2,12 +2,28 @@
 <resources>
     <!-- Emerald Islami (Primary) -->
     <color name="emerald_primary">#047857</color>
-    <color name="emerald_primary_dark">#065F46</color>
+    <color name="emerald_primary_mid">#05694D</color>
+    <color name="emerald_primary_dark">#064E3B</color>
     <color name="emerald_primary_light">#34D399</color>
     <color name="emerald_container_light">#D1FAE5</color>
     <color name="emerald_container_dark">#064E3B</color>
     <color name="emerald_on_container_light">#064E3B</color>
     <color name="emerald_on_container_dark">#A7F3D0</color>
+
+    <!-- Soft Semantic Surfaces (Light Mode — 1:1 with Web Showcase) -->
+    <color name="emerald_soft_bg">#ECFDF5</color>
+    <color name="emerald_soft_stroke">#A7F3D0</color>
+    <color name="emerald_soft_text">#065F46</color>
+
+    <color name="amber_soft_bg">#FFFBEB</color>
+    <color name="amber_soft_stroke">#FCD34D</color>
+    <color name="amber_soft_text">#78350F</color>
+
+    <color name="error_soft_bg">#FEF2F2</color>
+    <color name="error_soft_stroke">#FECACA</color>
+
+    <color name="card_stroke_subtle">#E2E8F0</color>
+    <color name="icon_muted">#64748B</color>
 
     <!-- Gold Islami (Secondary / Accent) -->
     <color name="gold_accent">#B45309</color>

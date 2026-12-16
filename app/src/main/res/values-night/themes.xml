@@ -8,8 +8,8 @@
 
         <item name="colorSecondary">@color/gold_accent_light</item>
         <item name="colorOnSecondary">@color/slate_bg_dark</item>
-        <item name="colorSecondaryContainer">@color/gold_container_dark</item>
-        <item name="colorOnSecondaryContainer">@color/gold_on_container_dark</item>
+        <item name="colorSecondaryContainer">@color/emerald_soft_bg</item>
+        <item name="colorOnSecondaryContainer">@color/emerald_soft_text</item>
 
         <item name="android:colorBackground">@color/slate_bg_dark</item>
         <item name="colorSurface">@color/slate_surface_dark</item>
@@ -22,5 +22,6 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.SafeSiBelajar.MaterialAlertDialog</item>
     </style>
 </resources>

@@ -19,7 +19,7 @@ import com.sibelajar.safebrowser.core.KioskSecurityManager
  * Activity dasar untuk seluruh layar ujian SafeSiBelajar.
  * Mengintegrasikan KioskSecurityManager, BatteryStateReceiver (grace window 10 detik),
  * Rescue Gesture (Volume Bawah + 5 ketukan cepat dalam 4 detik), penanganan keyboard IME
- * saat fullscreen, pemblokiran tombol Back modern, serta hook fokus jendela & multi-window.
+ * dan notch/status bar saat fullscreen, pemblokiran tombol Back modern, serta hook fokus jendela & multi-window.
  */
 abstract class BaseExamActivity : AppCompatActivity() {
 
@@ -33,6 +33,7 @@ abstract class BaseExamActivity : AppCompatActivity() {
 
     protected var isSupervisorDialogShowing: Boolean = false
     protected var isTemporaryWifiSwitchInProgress: Boolean = false
+    protected var isFileChooserInProgress: Boolean = false
 
     protected var isBackBlocked: Boolean = true
         set(value) {
@@ -154,8 +155,9 @@ abstract class BaseExamActivity : AppCompatActivity() {
     }
 
     /**
-     * Memasang listener WindowInsets pada root layout agar keyboard virtual (IME)
-     * otomatis mendorong konten ke atas dan tidak menutupi soal/tombol saat fullscreen.
+     * Memasang listener WindowInsets pada root layout agar keyboard virtual (IME),
+     * notch/punch-hole, dan fallback status bar (bila OEM menolak immersive mode)
+     * tidak pernah menutupi top bar 38dp maupun soal ujian.
      */
     protected fun attachExamWindowInsets(rootView: View) {
         KioskSecurityManager.enableImmersiveMode(window)
@@ -168,13 +170,15 @@ abstract class BaseExamActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, windowInsets ->
             val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
             val cutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val statusBarInsets = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars())
             val isImeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
 
+            val topInset = maxOf(cutoutInsets.top, statusBarInsets.top)
             val bottomInset = maxOf(imeInsets.bottom, cutoutInsets.bottom)
 
             view.updatePadding(
                 left = initialLeft + cutoutInsets.left,
-                top = initialTop + cutoutInsets.top,
+                top = initialTop + topInset,
                 right = initialRight + cutoutInsets.right,
                 bottom = initialBottom + bottomInset
             )
@@ -195,7 +199,9 @@ abstract class BaseExamActivity : AppCompatActivity() {
         KioskSecurityManager.applyWindowSecurityFlags(window)
         KioskSecurityManager.enableImmersiveMode(window)
         val started = KioskSecurityManager.startSafeKiosk(this)
-        onExamPinStateChanged(KioskSecurityManager.isKioskPinned(this))
+        if (KioskSecurityManager.isKioskPinned(this)) {
+            onExamPinStateChanged(true)
+        }
         return started
     }
 

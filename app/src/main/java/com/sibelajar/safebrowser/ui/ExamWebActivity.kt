@@ -4,8 +4,10 @@ package com.sibelajar.safebrowser.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -15,15 +17,18 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -40,9 +45,9 @@ import com.sibelajar.safebrowser.utils.UrlClassifier
 
 /**
  * Mesin WebView ujian dual-engine SafeSiBelajar (SiBelajarSMA/SMP/SD, Google Form, & CBT Web).
- * Dilengkapi sistem anti-korban siswa (debounce fokus 2.5 detik, pengecualian dialog pengawas &
- * baterai lemah, pemulihan offline main-frame dengan auto-retry 3 detik, penjaga split-screen,
- * Rescue Gesture Volume Bawah + 5 ketukan, serta Menu PIN Pengawas SHA-256).
+ * Dilengkapi sistem anti-korban siswa (debounce fokus 2.5 detik, pengecualian dialog pengawas,
+ * pemilih berkas soal, & baterai lemah, pemulihan offline/HTTP 502-504 main-frame dengan auto-retry
+ * 3 detik, penjaga split-screen, Rescue Gesture Volume Bawah + 5 ketukan, serta Menu PIN Pengawas SHA-256).
  */
 open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbacks {
 
@@ -79,6 +84,12 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     private var isOfflineOverlayVisible: Boolean = false
     private var isUserReloadInProgress: Boolean = false
 
+    // Melacak apakah Screen Pinning sudah pernah terkonfirmasi aktif pada sesi ini (anti false-positive saat baru masuk)
+    private var hasConfirmedPinningInSession: Boolean = false
+
+    // Callback upload foto/berkas jawaban untuk <input type="file"> pada Google Form / CBT
+    private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
+
     // Pelacak anti-freeze (Xiaomi/Oppo) untuk memastikan WINDOW_BLUR tetap terkirim saat kembali ke layar depan
     private var focusLostElapsedMs: Long = 0L
     private var focusBlurReportedForCurrentLoss: Boolean = false
@@ -90,6 +101,23 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         ActivityResultContracts.StartActivityForResult()
     ) {
         handleReturnFromWifiSettings()
+    }
+
+    private val fileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = pendingFilePathCallback
+        pendingFilePathCallback = null
+        isFileChooserInProgress = false
+        focusLostElapsedMs = 0L
+        focusBlurReportedForCurrentLoss = false
+        cancelPendingFocusBlur()
+
+        val selectedUris = WebChromeClient.FileChooserParams.parseResult(
+            result.resultCode,
+            result.data
+        )
+        callback?.onReceiveValue(selectedUris)
     }
 
     private val pendingFocusBlurRunnable = Runnable {
@@ -219,10 +247,14 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
     private fun updatePinningReminderBanner() {
         if (!::binding.isInitialized || isFinishing || isDestroyed) return
+        val pinnedNow = isCurrentlyPinned()
+        if (pinnedNow) {
+            hasConfirmedPinningInSession = true
+        }
         val shouldShowReminder = isExamSessionActive &&
             !isExamFinished &&
             !isTemporaryWifiSwitchInProgress &&
-            !isCurrentlyPinned()
+            !pinnedNow
         binding.bannerPinningReminder.visibility = if (shouldShowReminder) View.VISIBLE else View.GONE
     }
 
@@ -266,6 +298,10 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = true
+        settings.mediaPlaybackRequiresUserGesture = false
+
         // Ketatkan mixedContentMode: blokir konten campuran kecuali server dev lokal http://localhost / 10.0.2.2
         settings.mixedContentMode = if (UrlClassifier.isLocalDevHttpUrl(initialExamUrl)) {
             WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
@@ -317,6 +353,39 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
                     binding.progressExamLoad.progress = newProgress
                 } else {
                     binding.progressExamLoad.visibility = View.GONE
+                }
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFilePathCallback?.onReceiveValue(null)
+                pendingFilePathCallback = filePathCallback
+
+                val chooserIntent = runCatching {
+                    fileChooserParams?.createIntent()
+                }.getOrNull() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+
+                return try {
+                    isFileChooserInProgress = true
+                    cancelPendingFocusBlur()
+                    fileChooserLauncher.launch(
+                        Intent.createChooser(
+                            chooserIntent,
+                            getString(R.string.exam_file_chooser_title)
+                        )
+                    )
+                    true
+                } catch (_: Throwable) {
+                    isFileChooserInProgress = false
+                    pendingFilePathCallback?.onReceiveValue(null)
+                    pendingFilePathCallback = null
+                    false
                 }
             }
         }
@@ -383,7 +452,24 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
                 hasMainFrameError = true
                 isUserReloadInProgress = false
-                showOfflineRecoveryOverlay()
+                showOfflineRecoveryOverlay(isServerBusy = false)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request == null || !request.isForMainFrame) {
+                    return
+                }
+                val statusCode = errorResponse?.statusCode ?: return
+                if (statusCode == 502 || statusCode == 503 || statusCode == 504) {
+                    hasMainFrameError = true
+                    isUserReloadInProgress = false
+                    showOfflineRecoveryOverlay(isServerBusy = true)
+                }
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -412,8 +498,11 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         }
     }
 
-    private fun showOfflineRecoveryOverlay() {
+    private fun showOfflineRecoveryOverlay(isServerBusy: Boolean = false) {
         isOfflineOverlayVisible = true
+        binding.tvOfflineMessage.setText(
+            if (isServerBusy) R.string.offline_overlay_server_busy else R.string.offline_overlay_message
+        )
         binding.overlayOfflineRecovery.visibility = View.VISIBLE
         startOfflineAutoRetry()
     }
@@ -450,7 +539,13 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         binding.bannerPinningReminder.visibility = View.GONE
         binding.overlaySplitScreenWarning.visibility = View.GONE
         binding.bannerExamSubmitted.visibility = View.VISIBLE
-        binding.btnProctorExit.setText(R.string.exam_btn_safe_exit)
+
+        // Pertahankan tombol top bar tetap ramping 34dp dengan ikon keluar hijau emerald (tidak melar)
+        binding.btnProctorExit.setIconResource(R.drawable.ic_exit_safe)
+        binding.btnProctorExit.iconTint = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.emerald_primary_light)
+        )
+        binding.btnProctorExit.contentDescription = getString(R.string.exam_btn_safe_exit)
     }
 
     protected fun performSafeExit() {
@@ -668,6 +763,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             !isExamFinished &&
             !isSupervisorDialogShowing &&
             !isTemporaryWifiSwitchInProgress &&
+            !isFileChooserInProgress &&
             !isInBatteryGraceWindow() &&
             ::safeBrowserBridge.isInitialized
     }
@@ -720,7 +816,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     }
 
     override fun onExamWindowFocusChanged(hasFocus: Boolean) {
-        if (isTemporaryWifiSwitchInProgress) {
+        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress) {
             focusLostElapsedMs = 0L
             focusBlurReportedForCurrentLoss = false
             cancelPendingFocusBlur()
@@ -776,9 +872,12 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     }
 
     override fun onExamPinStateChanged(isPinned: Boolean) {
-        if (isTemporaryWifiSwitchInProgress) return
+        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress) return
+        if (isPinned) {
+            hasConfirmedPinningInSession = true
+        }
         updatePinningReminderBanner()
-        if (!isPinned && isExamSessionActive && !isExamFinished &&
+        if (!isPinned && hasConfirmedPinningInSession && isExamSessionActive && !isExamFinished &&
             !isSupervisorDialogShowing && ::safeBrowserBridge.isInitialized
         ) {
             safeBrowserBridge.dispatchViolationEvent(
@@ -811,6 +910,9 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     }
 
     override fun onDestroy() {
+        pendingFilePathCallback?.onReceiveValue(null)
+        pendingFilePathCallback = null
+        isFileChooserInProgress = false
         focusLostElapsedMs = 0L
         focusBlurReportedForCurrentLoss = false
         cancelPendingFocusBlur()

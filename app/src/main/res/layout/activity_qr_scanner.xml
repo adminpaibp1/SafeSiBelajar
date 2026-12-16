@@ -12,18 +12,48 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Bingkai Viewfinder Emerald-Gold Modern di Tengah Kamera (1:1 Preview) -->
+    <LinearLayout
+        android:id="@+id/qrViewfinderOverlay"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageView
+            android:layout_width="228dp"
+            android:layout_height="228dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/bg_qr_viewfinder" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="#B30F172A"
+            android:fontFamily="sans-serif-medium"
+            android:paddingStart="12dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp"
+            android:text="@string/qr_guide_hint"
+            android:textColor="@color/emerald_primary_light"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <!-- Header Ringkas di Atas Kamera -->
     <LinearLayout
         android:id="@+id/qrTopOverlay"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="#B30B1120"
+        android:background="#CC0B1120"
         android:orientation="vertical"
         android:paddingStart="16dp"
         android:paddingTop="16dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="16dp">
+        android:paddingBottom="14dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -36,9 +66,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/qr_title"
                 android:textColor="@color/white"
-                android:textSize="18sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
@@ -46,9 +77,12 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="44dp"
+                android:minHeight="40dp"
                 android:text="@string/qr_btn_close"
+                android:textAllCaps="false"
                 android:textColor="@color/white"
+                android:textSize="12sp"
+                app:cornerRadius="10dp"
                 app:strokeColor="@color/slate_outline_dark" />
         </LinearLayout>
 
@@ -56,30 +90,42 @@
             android:id="@+id/tvQrSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:text="@string/qr_subtitle"
             android:textColor="@color/slate_muted_dark"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Bilah Bawah: Tombol Senter (Flashlight) untuk Ruang Kelas Redup -->
+    <!-- Bilah Bawah: Tombol Senter (Flashlight) Modern untuk Ruang Kelas Redup -->
     <LinearLayout
         android:id="@+id/qrBottomControls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="#CC0B1120"
+        android:background="#D90B1120"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="18dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnToggleFlash"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:minHeight="52dp"
-            android:text="@string/qr_btn_flash_on" />
+            android:text="@string/qr_btn_flash_on"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/slate_surface_variant_dark"
+            app:cornerRadius="14dp"
+            app:icon="@drawable/ic_flashlight_on"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="18dp"
+            app:iconTint="@color/white" />
     </LinearLayout>
 
     <!-- Kartu Permintaan Izin Kamera Runtime yang Sopan -->
@@ -92,22 +138,38 @@
         android:focusable="true"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp"
+        android:padding="28dp"
         android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_circle_emerald_soft">
+
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_qr_code"
+                app:tint="?attr/colorPrimary" />
+        </FrameLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="@string/qr_permission_title"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:gravity="center"
             android:lineSpacingExtra="4dp"
             android:text="@string/qr_permission_rationale"
@@ -119,8 +181,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
+            android:fontFamily="sans-serif-medium"
             android:minHeight="52dp"
-            android:text="@string/qr_permission_btn_grant" />
+            android:text="@string/qr_permission_btn_grant"
+            android:textAllCaps="false"
+            app:cornerRadius="12dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOpenAppSettings"
@@ -130,7 +195,9 @@
             android:layout_marginTop="10dp"
             android:minHeight="48dp"
             android:text="@string/qr_permission_btn_settings"
-            android:visibility="gone" />
+            android:textAllCaps="false"
+            android:visibility="gone"
+            app:cornerRadius="12dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPermissionCancel"
@@ -138,7 +205,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/qr_btn_close" />
+            android:text="@string/qr_btn_close"
+            android:textAllCaps="false" />
     </LinearLayout>
 
 </FrameLayout>

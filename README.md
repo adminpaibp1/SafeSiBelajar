@@ -3,7 +3,7 @@
 SafeSiBelajar adalah aplikasi Android Native (Kotlin) resmi untuk mengunci fokus ujian siswa pada perangkat pribadi (BYOD) tanpa MDM, tanpa Device Owner, dan ramah privasi (kepatuhan UU PDP).
 
 ## Informasi Rilis
-- **Versi**: v1.0.1 (Build Code: 2)
+- **Versi**: v1.0.2 (Build Code: 3)
 - **Kompatibilitas**: Android 8.0 (API 26) hingga Android 14+ (API 34)
 - **Ukuran APK**: ~3 MB (R8 Minified)
 
