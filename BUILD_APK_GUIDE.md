@@ -54,9 +54,10 @@ Build Release mengaktifkan `isMinifyEnabled = true` dan `isShrinkResources = tru
 5. Hasil APK siap sebar tersimpan di:
    `app/build/outputs/apk/standard/release/app-standard-release.apk`
 
-### Build Otomatis via GitHub Actions & `keystore.properties` (v1.0.2+):
+### Build Otomatis via GitHub Actions & `keystore.properties` (v1.0.3+):
 - `app/build.gradle.kts` mendukung penandatanganan otomatis melalui file lokal `keystore.properties` (di-ignore Git) atau *GitHub Repository Secrets* (`SAFESIBELAJAR_KEYSTORE_BASE64`, `SAFESIBELAJAR_KEYSTORE_PASSWORD`, `SAFESIBELAJAR_KEY_ALIAS`, `SAFESIBELAJAR_KEY_PASSWORD`).
-- Setiap push tag versi `v*` (misalnya `git tag v1.0.2 && git push origin v1.0.2`), workflow `.github/workflows/build-release-apk.yml` otomatis menjalankan `gradle assembleStandardRelease` dan melampirkan `SafeSiBelajar-v1.0.2.apk` ke GitHub Releases.
+- **Penting untuk Auto-Update mulus**: Pastikan keempat secret Release Keystore permanen sudah terisi di GitHub Secrets sebelum merilis tag baru agar sertifikat tanda tangan APK konsisten antar-versi (pengguna dapat langsung memperbarui tanpa harus uninstall versi sebelumnya).
+- Setiap push tag versi `v*` (misalnya `git tag v1.0.3 && git push origin v1.0.3`), workflow `.github/workflows/build-release-apk.yml` otomatis menjalankan `gradle assembleStandardRelease` dan melampirkan `SafeSiBelajar-v1.0.3.apk` ke GitHub Releases.
 
 ---
 
@@ -83,15 +84,15 @@ SafeSiBelajar sudah menyiapkan `flavorDimensions += "brand"` di `app/build.gradl
 
 ## 6. Checklist Uji Cepat Pasca-Build
 
-1. **Verifikasi Deep-Link via ADB**:
+1. **Verifikasi Deep-Link Lintas Jenjang via ADB** (`sibelajarsd://`, `sibelajarsmp://`, `sibelajarsma://`, `safesibelajar://`):
    ```bash
-   adb shell am start -W -a android.intent.action.VIEW -d "sibelajarsma://exam?id=UTS2026"
+   adb shell am start -W -a android.intent.action.VIEW -d "sibelajarsmp://exam?id=UTS2026"
    ```
    - Jika portal belum tersimpan → muncul banner ramah meminta siswa memindai QR Portal Sekolah.
-   - Jika portal sudah tersimpan → langsung masuk ke `ExamWebActivity` dengan `?examId=UTS2026`.
+   - Jika portal sudah tersimpan → langsung masuk ke `ExamWebActivity` dengan `?tab=quiz&examId=UTS2026`.
 2. **Uji QR Scanner & Senter**: Tekan **Scan QR Code Ujian**, setujui izin kamera, uji tombol **Nyalakan Senter**.
-3. **Uji Rescue Gesture & PIN Pengawas**: Di dalam layar ujian, tahan tombol **Volume Bawah** lalu ketuk layar **5 kali dalam 4 detik**. Masukkan PIN bawaan **`2026`**, uji **Muat Ulang Aman** (jawaban IndexedDB tetap utuh) & **Keluar Aplikasi Secara Aman**.
-4. **Uji Privasi UU PDP**: Buka **Privasi (UU PDP) & Hak Cipta** dan pastikan di *App Info* Android hanya terdapat izin `Internet`, `Kamera`, dan `Anti-Overlay` (tanpa akses penyimpanan, kontak, atau lokasi).
+3. **Uji Rescue Gesture & PIN Pengawas**: Di dalam layar ujian, tahan tombol **Volume Bawah** lalu ketuk layar **5 kali dalam 4 detik**. Pada portal yang belum tersinkron PIN sekolah, gunakan PIN bawaan **`2026`** (otomatis dinonaktifkan begitu sekolah menyinkronkan `pinHash` / `schoolScope`), uji **Muat Ulang Aman** (jawaban IndexedDB tetap utuh) & **Keluar Aplikasi Secara Aman**.
+4. **Uji Privasi UU PDP**: Buka **Privasi (UU PDP) & Hak Cipta** dan pastikan di *App Info* Android hanya terdapat izin `Internet`, `Kamera`, `Mikrofon (opsional khusus Setor Hafalan)`, dan `Anti-Overlay` (tanpa akses penyimpanan, kontak, atau lokasi).
 
 ---
 *Copyright (c) 2026 SiBelajar Tech. All rights reserved.*

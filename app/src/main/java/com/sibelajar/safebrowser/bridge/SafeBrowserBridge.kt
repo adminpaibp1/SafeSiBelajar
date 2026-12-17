@@ -13,12 +13,17 @@ import com.sibelajar.safebrowser.BuildConfig
 import com.sibelajar.safebrowser.utils.PinSecurityHelper
 import com.sibelajar.safebrowser.utils.UrlClassifier
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Bridge JavaScript resmi SafeSiBelajar (`window.SiBelajarSafeBrowser`) dengan injeksi
  * `window.__SIBELAJAR_SAFE_BROWSER__` sejak awal dokumen, validasi origin ketat,
- * sinkronisasi PIN sekolah multi-tenant, dan pengirim event `sibelajar:safebrowser-violation`.
+ * listener `onViolation`, sinkronisasi PIN sekolah multi-tenant (lintas domain white-label),
+ * serta pengirim event `sibelajar:safebrowser-violation` dalam format snake_case yang dibaca web SiBelajar.
  */
 class SafeBrowserBridge(
     context: Context,
@@ -29,18 +34,19 @@ class SafeBrowserBridge(
 
     private val appContext = context.applicationContext
 
-    enum class ViolationType {
-        SPLIT_SCREEN,
-        FLOATING_APP,
-        WINDOW_BLUR,
-        SCREENSHOT_ATTEMPT,
-        COPY_PASTE,
-        NATIVE_SECURITY
+    enum class ViolationType(val wireName: String) {
+        SPLIT_SCREEN("split_screen"),
+        FLOATING_APP("floating_app"),
+        WINDOW_BLUR("window_blur"),
+        SCREENSHOT_ATTEMPT("screenshot_attempt"),
+        COPY_PASTE("copy_attempt"),
+        NATIVE_SECURITY("fullscreen_exit")
     }
 
     interface BridgeCallbacks {
         fun onExamFinishedFromWeb(originUrl: String)
         fun onExamLockedFromWeb(reason: String, originUrl: String)
+        fun onSupervisorConfigSynced(originUrl: String)
         fun onUnauthorizedBridgeCall(methodName: String, originUrl: String?)
     }
 
@@ -51,29 +57,49 @@ class SafeBrowserBridge(
 
         /**
          * Skrip injeksi objek global `window.__SIBELAJAR_SAFE_BROWSER__` agar tersedia
-         * sebelum React / portal SiBelajar melakukan mounting, lengkap dengan wrapper
-         * `notifyExamFinished()` dan `notifyExamLocked(reason)` ke `window.SiBelajarSafeBrowser`.
+         * sebelum React / portal SiBelajar melakukan mounting, lengkap dengan `onViolation(listener)`,
+         * `syncSupervisorConfig(pinHash, schoolScope)`, `notifyExamFinished()`, dan `notifyExamLocked(reason)`.
          */
         fun buildDocumentStartScript(versionName: String = BuildConfig.VERSION_NAME): String {
             val safeVersion = JSONObject.quote(versionName)
             val safeAppName = JSONObject.quote(APP_NAME)
             return """
                 (function() {
+                  if (!Array.isArray(window.__SIBELAJAR_VIOLATION_LISTENERS__)) {
+                    window.__SIBELAJAR_VIOLATION_LISTENERS__ = [];
+                  }
+                  var emitFinish = function() {
+                    if (window.$JS_INTERFACE_NAME && typeof window.$JS_INTERFACE_NAME.notifyExamFinished === "function") {
+                      window.$JS_INTERFACE_NAME.notifyExamFinished();
+                    }
+                  };
+                  var emitLock = function(reason) {
+                    if (window.$JS_INTERFACE_NAME && typeof window.$JS_INTERFACE_NAME.notifyExamLocked === "function") {
+                      window.$JS_INTERFACE_NAME.notifyExamLocked(reason == null ? "" : String(reason));
+                    }
+                  };
                   var payload = Object.freeze({
                     active: true,
                     version: $safeVersion,
                     platform: "android",
                     appName: $safeAppName,
-                    notifyExamFinished: function() {
-                      if (window.$JS_INTERFACE_NAME && typeof window.$JS_INTERFACE_NAME.notifyExamFinished === "function") {
-                        window.$JS_INTERFACE_NAME.notifyExamFinished();
+                    onViolation: function(listener) {
+                      if (typeof listener !== "function") {
+                        return function() {};
                       }
-                    },
-                    notifyExamLocked: function(reason) {
-                      if (window.$JS_INTERFACE_NAME && typeof window.$JS_INTERFACE_NAME.notifyExamLocked === "function") {
-                        window.$JS_INTERFACE_NAME.notifyExamLocked(reason == null ? "" : String(reason));
+                      var list = window.__SIBELAJAR_VIOLATION_LISTENERS__;
+                      if (list.indexOf(listener) === -1) {
+                        list.push(listener);
                       }
+                      return function() {
+                        var idx = list.indexOf(listener);
+                        if (idx !== -1) list.splice(idx, 1);
+                      };
                     },
+                    notifyExamFinished: emitFinish,
+                    finishExam: emitFinish,
+                    notifyExamLocked: emitLock,
+                    onExamLocked: emitLock,
                     syncSupervisorConfig: function(pinHash, schoolScope) {
                       if (window.$JS_INTERFACE_NAME && typeof window.$JS_INTERFACE_NAME.syncSupervisorConfig === "function") {
                         window.$JS_INTERFACE_NAME.syncSupervisorConfig(
@@ -90,12 +116,14 @@ class SafeBrowserBridge(
                     }
                   });
                   try {
-                    Object.defineProperty(window, "__SIBELAJAR_SAFE_BROWSER__", {
-                      value: payload,
-                      writable: false,
-                      configurable: false,
-                      enumerable: true
-                    });
+                    if (!window.__SIBELAJAR_SAFE_BROWSER__) {
+                      Object.defineProperty(window, "__SIBELAJAR_SAFE_BROWSER__", {
+                        value: payload,
+                        writable: false,
+                        configurable: false,
+                        enumerable: true
+                      });
+                    }
                   } catch (e) {
                     window.__SIBELAJAR_SAFE_BROWSER__ = payload;
                   }
@@ -162,7 +190,8 @@ class SafeBrowserBridge(
 
     /**
      * Mengirim event pelanggaran hardware/kiosk ke halaman web SiBelajar:
-     * `window.dispatchEvent(new CustomEvent('sibelajar:safebrowser-violation', ...))`
+     * 1. `window.dispatchEvent(new CustomEvent('sibelajar:safebrowser-violation', { detail }))`
+     * 2. Memanggil semua callback terdaftar di `window.__SIBELAJAR_SAFE_BROWSER__.onViolation(listener)`
      */
     fun dispatchViolationEvent(
         webView: WebView?,
@@ -170,10 +199,15 @@ class SafeBrowserBridge(
         detailMessage: String = ""
     ) {
         webView ?: return
+        val isoTimestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date())
+
         val eventPayload = JSONObject().apply {
-            put("type", type.name)
+            put("type", type.wireName)
+            put("nativeType", type.name)
             put("detail", detailMessage)
-            put("timestamp", System.currentTimeMillis())
+            put("timestamp", isoTimestamp)
             put("platform", "android")
             put("appName", APP_NAME)
             put("version", BuildConfig.VERSION_NAME)
@@ -181,10 +215,19 @@ class SafeBrowserBridge(
 
         val js = """
             (function() {
+              var payload = $eventPayload;
               try {
                 window.dispatchEvent(new CustomEvent("$VIOLATION_EVENT_NAME", {
-                  detail: $eventPayload
+                  detail: payload
                 }));
+              } catch (e) {}
+              try {
+                var listeners = window.__SIBELAJAR_VIOLATION_LISTENERS__;
+                if (Array.isArray(listeners)) {
+                  for (var i = 0; i < listeners.length; i++) {
+                    try { listeners[i](payload); } catch (err) {}
+                  }
+                }
               } catch (e) {}
             })();
         """.trimIndent()
@@ -238,6 +281,11 @@ class SafeBrowserBridge(
         }
     }
 
+    @JavascriptInterface
+    fun finishExam() {
+        notifyExamFinished()
+    }
+
     /**
      * Dipanggil portal ujian saat sesi ujian dikunci oleh sistem/pengawas.
      */
@@ -257,6 +305,11 @@ class SafeBrowserBridge(
         mainHandler.post {
             callbacks.onExamLockedFromWeb(sanitizedReason, validatedUrl)
         }
+    }
+
+    @JavascriptInterface
+    fun onExamLocked(reason: String?) {
+        notifyExamLocked(reason)
     }
 
     /**
@@ -279,13 +332,17 @@ class SafeBrowserBridge(
             return
         }
 
-        val portalHost = PinSecurityHelper.extractPortalHost(currentUrl) ?: return
+        val validatedUrl = currentUrl!!
+        val portalHost = PinSecurityHelper.extractPortalHost(validatedUrl) ?: return
         PinSecurityHelper.saveSyncedSchoolConfig(
             context = appContext,
             portalHost = portalHost,
             pinHashHex = pinHash,
             schoolScope = schoolScope
         )
+        mainHandler.post {
+            callbacks.onSupervisorConfigSynced(validatedUrl)
+        }
     }
 
     /**

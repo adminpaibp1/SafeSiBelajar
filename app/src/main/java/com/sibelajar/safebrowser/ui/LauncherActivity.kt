@@ -89,6 +89,7 @@ class LauncherActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderPortalAndHistory()
+        AppUpdateChecker.resumePendingInstallIfPermitted(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -222,10 +223,30 @@ class LauncherActivity : AppCompatActivity() {
     private fun handleScannedQrContent(rawContent: String) {
         val parsedUri = runCatching { Uri.parse(rawContent) }.getOrNull()
         if (parsedUri != null &&
-            parsedUri.scheme.equals(BuildConfig.DEEP_LINK_SCHEME, ignoreCase = true) &&
+            UrlClassifier.isSupportedDeepLinkScheme(parsedUri.scheme) &&
             parsedUri.host.equals(BuildConfig.DEEP_LINK_HOST, ignoreCase = true)
         ) {
             handleDeepLinkUri(parsedUri)
+            return
+        }
+
+        if (UrlClassifier.isStudentLoginCardQr(rawContent)) {
+            val savedPortal = PortalHistoryStore.getSavedPortalUrl(this)
+            if (savedPortal != null) {
+                Toast.makeText(
+                    this,
+                    R.string.launcher_qr_login_card_redirect,
+                    Toast.LENGTH_LONG
+                ).show()
+                val targetUrl = resolveWithPendingExamId(savedPortal)
+                launchExamSession(targetUrl, saveAsPrimaryPortal = true)
+            } else {
+                Toast.makeText(
+                    this,
+                    R.string.launcher_qr_login_card_need_portal,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
             return
         }
 
@@ -242,7 +263,7 @@ class LauncherActivity : AppCompatActivity() {
             normalized
         }
 
-        // QR non-Google-Form (termasuk domain White-Label sekolah seperti ujian.sman1.sch.id)
+        // QR non-Google-Form (termasuk domain White-Label sekolah seperti belajar.sdn220.sch.id)
         // langsung ditandai sebagai Portal Sekolah Utama agar fitur SiBelajar & auto-unlock aktif
         val isNonGoogleFormPortal =
             UrlClassifier.classifyUrl(normalized) != UrlClassifier.ExamMode.GOOGLE_FORM
@@ -255,7 +276,7 @@ class LauncherActivity : AppCompatActivity() {
     }
 
     private fun handleDeepLinkUri(dataUri: Uri) {
-        if (!dataUri.scheme.equals(BuildConfig.DEEP_LINK_SCHEME, ignoreCase = true) ||
+        if (!UrlClassifier.isSupportedDeepLinkScheme(dataUri.scheme) ||
             !dataUri.host.equals(BuildConfig.DEEP_LINK_HOST, ignoreCase = true)
         ) {
             return
@@ -445,6 +466,13 @@ class LauncherActivity : AppCompatActivity() {
     private fun showVerifyCurrentPinDialog() {
         activeDialog?.dismiss()
         val pinBinding = DialogSupervisorPinBinding.inflate(layoutInflater)
+        val savedPortalUrl = PortalHistoryStore.getSavedPortalUrl(this)
+        val portalHost = PinSecurityHelper.extractPortalHost(savedPortalUrl)
+        val verifyMode = if (savedPortalUrl != null) {
+            UrlClassifier.ExamMode.SIBELAJAR
+        } else {
+            UrlClassifier.ExamMode.GENERIC_WEB
+        }
 
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.launcher_btn_pin_settings)
@@ -456,12 +484,32 @@ class LauncherActivity : AppCompatActivity() {
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                val remainingCooldown = PinSecurityHelper.getRemainingCooldownSeconds()
+                if (remainingCooldown > 0) {
+                    pinBinding.tilSupervisorPin.error =
+                        getString(R.string.supervisor_pin_cooldown, remainingCooldown)
+                    return@setOnClickListener
+                }
+
                 val inputPin = pinBinding.etSupervisorPin.text?.toString().orEmpty()
-                if (PinSecurityHelper.verifyPin(this, inputPin)) {
+                if (PinSecurityHelper.verifyPin(
+                        context = this,
+                        inputPin = inputPin,
+                        portalHost = portalHost,
+                        examMode = verifyMode
+                    )
+                ) {
+                    PinSecurityHelper.resetPinCooldown()
+                    pinBinding.tilSupervisorPin.error = null
                     dialog.dismiss()
                     showChangeSupervisorPinDialog()
                 } else {
-                    pinBinding.tilSupervisorPin.error = getString(R.string.supervisor_pin_wrong)
+                    val cooldownSeconds = PinSecurityHelper.recordFailedPinAttempt()
+                    pinBinding.tilSupervisorPin.error = if (cooldownSeconds > 0) {
+                        getString(R.string.supervisor_pin_cooldown, cooldownSeconds)
+                    } else {
+                        getString(R.string.supervisor_pin_wrong)
+                    }
                 }
             }
         }
@@ -480,6 +528,7 @@ class LauncherActivity : AppCompatActivity() {
         menuBinding.btnSupervisorSafeReload.visibility = View.GONE
         menuBinding.btnSupervisorWifiSettings.visibility = View.GONE
         menuBinding.btnSupervisorChangePin.visibility = View.GONE
+        menuBinding.btnSupervisorBypassPinning.visibility = View.GONE
         menuBinding.sectionChangePin.visibility = View.VISIBLE
 
         val dialog = MaterialAlertDialogBuilder(this)

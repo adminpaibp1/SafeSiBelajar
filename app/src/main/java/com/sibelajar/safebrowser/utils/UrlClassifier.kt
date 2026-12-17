@@ -2,11 +2,12 @@
 package com.sibelajar.safebrowser.utils
 
 import android.net.Uri
+import org.json.JSONObject
 import java.util.Locale
 
 /**
- * Klasifikasi URL ujian, deteksi penyelesaian Google Form, ekstraksi deep-link,
- * dan penjaga keamanan navigasi domain untuk SafeSiBelajar.
+ * Klasifikasi URL ujian, deteksi penyelesaian Google Form, ekstraksi deep-link lintas jenjang
+ * (SD/SMP/SMA/custom), deteksi QR Kartu Login Siswa, dan penjaga keamanan navigasi domain untuk SafeSiBelajar.
  */
 object UrlClassifier {
 
@@ -21,7 +22,16 @@ object UrlClassifier {
         val targetUrl: String?
     )
 
-    const val DEFAULT_SIBELAJAR_BASE_URL = "https://sibelajarsma.web.id"
+    const val DEFAULT_SIBELAJAR_BASE_URL = "https://sibelajarsmp.vercel.app"
+
+    private val SUPPORTED_DEEP_LINK_SCHEMES = setOf(
+        "sibelajarsma",
+        "sibelajarsmp",
+        "sibelajarsd",
+        "safesibelajar"
+    )
+
+    private val LOGIN_CARD_PREFIX_REGEX = Regex("^[A-Za-z0-9_-]{2,24}:v\\d+:[A-Za-z0-9_=-]+$")
 
     private val DANGEROUS_SCHEMES = setOf(
         "intent",
@@ -57,10 +67,45 @@ object UrlClassifier {
         "accounts.youtube.com"
     )
 
+    // Domain bridge PDF/Sheet/Audio Tahfiz & Rapor PDF resmi SiBelajar (bukan origin pengawas/kiosk)
+    private val SIBELAJAR_EXTERNAL_BRIDGE_HOSTS = setOf(
+        "script.google.com",
+        "script.googleusercontent.com",
+        "drive.google.com",
+        "docs.google.com"
+    )
+
+    /**
+     * Memeriksa apakah skema URI merupakan deep-link resmi SafeSiBelajar lintas jenjang.
+     */
+    fun isSupportedDeepLinkScheme(scheme: String?): Boolean {
+        val clean = scheme?.trim()?.lowercase(Locale.US).orEmpty()
+        return clean in SUPPORTED_DEEP_LINK_SCHEMES
+    }
+
+    /**
+     * Mendeteksi apakah teks QR adalah Kartu Login Siswa (misal `PAIBP220:v1:<base64>` atau JSON `{"u":...}`)
+     * yang dipindai di halaman login portal sekolah, bukan URL portal itu sendiri.
+     */
+    fun isStudentLoginCardQr(rawContent: String?): Boolean {
+        val trimmed = rawContent?.trim().orEmpty()
+        if (trimmed.isEmpty()) return false
+        if (LOGIN_CARD_PREFIX_REGEX.matches(trimmed)) {
+            return true
+        }
+        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+            val parsed = runCatching { JSONObject(trimmed) }.getOrNull() ?: return false
+            val hasUser = parsed.has("u") || parsed.has("username")
+            return hasUser
+        }
+        return false
+    }
+
     /**
      * Mengklasifikasikan URL ujian ke mode SIBELAJAR, GOOGLE_FORM, atau GENERIC_WEB.
-     * Mendukung domain White-Label sekolah (misal `ujian.sman1.sch.id`) yang ditandai sebagai portal sekolah
-     * atau cocok dengan portal sekolah tersimpan.
+     * Mendukung domain SiBelajarSD/SMP/SMA maupun domain White-Label sekolah apa pun
+     * (misal `belajar.sdn220.sch.id`, `ujian.sman1.sch.id`, `sekolah.vercel.app`) yang ditandai
+     * sebagai portal sekolah atau cocok dengan portal sekolah tersimpan.
      */
     fun classifyUrl(
         url: String?,
@@ -71,7 +116,7 @@ object UrlClassifier {
 
         val uri = safeParseUri(url) ?: return ExamMode.GENERIC_WEB
         val scheme = uri.scheme?.lowercase(Locale.US).orEmpty()
-        if (scheme == "sibelajarsma") {
+        if (isSupportedDeepLinkScheme(scheme)) {
             return ExamMode.SIBELAJAR
         }
 
@@ -82,7 +127,7 @@ object UrlClassifier {
             return ExamMode.GOOGLE_FORM
         }
 
-        if (isSiBelajarHost(host) || isKnownSchoolPortal) {
+        if (isKnownSchoolPortal) {
             return ExamMode.SIBELAJAR
         }
 
@@ -120,7 +165,7 @@ object UrlClassifier {
     }
 
     /**
-     * Mengekstrak parameter deep-link `sibelajarsma://exam?id=...` atau `sibelajarsma://exam?url=...`.
+     * Mengekstrak parameter deep-link `sibelajar*://exam?id=...` atau `sibelajar*://exam?url=...`.
      */
     fun extractDeepLink(
         uri: Uri?,
@@ -129,7 +174,7 @@ object UrlClassifier {
         if (uri == null) return null
         val scheme = uri.scheme?.lowercase(Locale.US)
         val host = uri.host?.lowercase(Locale.US)
-        if (scheme != "sibelajarsma" || host != "exam") {
+        if (!isSupportedDeepLinkScheme(scheme) || host != "exam") {
             return null
         }
 
@@ -140,7 +185,7 @@ object UrlClassifier {
             rawUrl != null && isHttpOrHttps(rawUrl) && !isDangerousExternalUrl(rawUrl) -> rawUrl
             rawId != null -> {
                 val base = fallbackPortalBaseUrl.trimEnd('/')
-                "$base/exam/${Uri.encode(rawId)}"
+                "$base/siswa?tab=quiz&examId=${Uri.encode(rawId)}"
             }
             else -> null
         }
@@ -167,7 +212,8 @@ object UrlClassifier {
     }
 
     /**
-     * Memeriksa apakah navigasi target diizinkan tetap di dalam WebView ujian.
+     * Memeriksa apakah navigasi target diizinkan tetap di dalam WebView ujian (Dynamic Trust).
+     * Hanya mempercayai domain yang sama/subdomain dari `initialExamUrl` beserta domain backend/bridge ujian sah.
      */
     fun isAllowedNavigation(
         targetUrl: String?,
@@ -191,23 +237,27 @@ object UrlClassifier {
             }
 
             ExamMode.SIBELAJAR -> {
-                isSiBelajarHost(targetHost) ||
-                    (initialHost.isNotEmpty() && isSameOrSubdomain(targetHost, initialHost)) ||
+                (initialHost.isNotEmpty() && isSameOrSubdomain(targetHost, initialHost)) ||
                     targetHost.endsWith(".supabase.co") ||
+                    targetHost.endsWith(".supabase.in") ||
+                    matchesAnyAllowedHost(targetHost, SIBELAJAR_EXTERNAL_BRIDGE_HOSTS) ||
                     matchesAnyAllowedHost(targetHost, AUTH_REDIRECT_HOSTS)
             }
 
             ExamMode.GENERIC_WEB -> {
                 (initialHost.isNotEmpty() && isSameOrSubdomain(targetHost, initialHost)) ||
                     targetHost.endsWith(".supabase.co") ||
+                    targetHost.endsWith(".supabase.in") ||
+                    matchesAnyAllowedHost(targetHost, SIBELAJAR_EXTERNAL_BRIDGE_HOSTS) ||
                     matchesAnyAllowedHost(targetHost, AUTH_REDIRECT_HOSTS)
             }
         }
     }
 
     /**
-     * Validasi origin ketat untuk panggilan JS Bridge (`notifyExamFinished` / `notifyExamLocked`).
-     * Hanya domain portal ujian aktif (termasuk domain White-Label sekolah) yang boleh membuka kunci Kiosk.
+     * Validasi origin ketat berbasis Dynamic Trust untuk panggilan JS Bridge (`notifyExamFinished`,
+     * `notifyExamLocked`, `syncSupervisorConfig`, dan `onPermissionRequest` mikrofon/kamera).
+     * Hanya domain portal ujian aktif (`initialExamUrl` beserta subdomainnya) yang diotorisasi.
      */
     fun isAuthorizedPortalOrigin(
         activeUrl: String?,
@@ -222,8 +272,10 @@ object UrlClassifier {
         val activeHost = activeUri.host?.lowercase(Locale.US).orEmpty()
         if (activeHost.isEmpty()) return false
 
-        // Domain login pihak ketiga tidak boleh memicu buka kunci ujian
-        if (matchesAnyAllowedHost(activeHost, AUTH_REDIRECT_HOSTS)) {
+        // Domain login/bridge pihak ketiga tidak boleh memicu buka kunci Kiosk atau ubah PIN pengawas
+        if (matchesAnyAllowedHost(activeHost, AUTH_REDIRECT_HOSTS) ||
+            matchesAnyAllowedHost(activeHost, SIBELAJAR_EXTERNAL_BRIDGE_HOSTS)
+        ) {
             return false
         }
 
@@ -232,8 +284,7 @@ object UrlClassifier {
 
         return when (mode) {
             ExamMode.SIBELAJAR -> {
-                isSiBelajarHost(activeHost) ||
-                    (initialHost.isNotEmpty() && isSameOrSubdomain(activeHost, initialHost))
+                initialHost.isNotEmpty() && isSameOrSubdomain(activeHost, initialHost)
             }
 
             ExamMode.GOOGLE_FORM -> {
@@ -245,10 +296,6 @@ object UrlClassifier {
                 initialHost.isNotEmpty() && isSameOrSubdomain(activeHost, initialHost)
             }
         }
-    }
-
-    private fun isSiBelajarHost(host: String): Boolean {
-        return host.contains("sibelajar")
     }
 
     private fun isHttpOrHttps(url: String): Boolean {

@@ -35,6 +35,27 @@
             app:drawableStartCompat="@drawable/ic_shield_check"
             app:drawableTint="@color/emerald_primary_light" />
 
+        <View
+            android:id="@+id/viewNetworkStatusDot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="5dp"
+            android:background="@drawable/bg_status_dot_online"
+            android:contentDescription="@string/exam_status_online" />
+
+        <TextClock
+            android:id="@+id/clockExamTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="@color/slate_ink_dark"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <TextView
             android:id="@+id/tvLowBatteryIndicator"
             android:layout_width="wrap_content"
@@ -368,6 +389,90 @@
                 android:text="@string/split_overlay_message"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Tirai Ramah Wajib Sematkan Layar (aktif di semua mode ujian bila siswa menolak pop-up Pinning) -->
+        <LinearLayout
+            android:id="@+id/overlayPinningGate"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?android:attr/colorBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:background="@drawable/bg_circle_emerald_soft">
+
+                <ImageView
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_lock"
+                    app:tint="@color/emerald_soft_text" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvPinningGateTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:text="@string/pinning_gate_title"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPinningGateMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/pinning_gate_message"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPinningGateActivate"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="22dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/pinning_gate_btn_activate"
+                android:textAllCaps="false"
+                android:textStyle="bold"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_shield_check"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="17dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPinningGateSupervisorBypass"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/pinning_gate_btn_proctor"
+                android:textAllCaps="false"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_key_pin"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="16dp"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                app:strokeColor="@color/card_stroke_subtle" />
         </LinearLayout>
     </FrameLayout>
 

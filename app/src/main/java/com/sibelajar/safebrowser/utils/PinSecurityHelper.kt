@@ -3,6 +3,7 @@ package com.sibelajar.safebrowser.utils
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Base64
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -13,7 +14,8 @@ import java.util.Locale
 
 /**
  * Pengelola penyimpanan & verifikasi PIN Pengawas 2 Lapis Multi-Sekolah:
- * 1. PIN lokal perangkat (default "2026", SHA-256 + salt acak 16-byte).
+ * 1. PIN lokal perangkat (default "2026" hanya aktif bila portal sekolah belum tersinkronisasi;
+ *    otomatis dinonaktifkan begitu portal sekolah mengirim pinHash / schoolScope agar tidak bocor).
  * 2. Lapis 1 — Synced School PIN Hash (`SIBELAJAR_PIN_SYNC_V1:<pin>`) & `schoolScope` terisolasi per portal host.
  * 3. Lapis 2 — PIN Darurat Harian 6 digit unik per sekolah (`SIBELAJAR_SAFE_DAILY_V1:<scope>:<yyyy-MM-dd>`).
  */
@@ -22,6 +24,7 @@ object PinSecurityHelper {
     private const val PREFS_NAME = "safesibelajar_supervisor_pin"
     private const val KEY_PIN_HASH = "supervisor_pin_hash"
     private const val KEY_PIN_SALT = "supervisor_pin_salt"
+    private const val KEY_LOCAL_PIN_CUSTOMIZED = "supervisor_pin_customized"
     private const val KEY_SYNC_HASH_PREFIX = "synced_pin_hash_"
     private const val KEY_SYNC_SCOPE_PREFIX = "synced_school_scope_"
 
@@ -31,6 +34,58 @@ object PinSecurityHelper {
 
     const val DEFAULT_SUPERVISOR_PIN = "2026"
     const val MIN_PIN_LENGTH = 4
+
+    // Progressive Delay offline yang manusiawi (anti-bot tanpa menyulitkan pengawas):
+    // Salah 3x -> jeda 5 detik, Salah 5x -> jeda 15 detik.
+    const val FIRST_COOLDOWN_THRESHOLD = 3
+    const val FIRST_COOLDOWN_MS = 5_000L
+    const val SECOND_COOLDOWN_THRESHOLD = 5
+    const val SECOND_COOLDOWN_MS = 15_000L
+
+    private var consecutiveFailedAttempts: Int = 0
+    private var cooldownUntilElapsedMs: Long = 0L
+
+    /**
+     * Mengembalikan sisa waktu jeda PIN dalam detik (0 jika siap dicoba kembali).
+     * Memakai `SystemClock.elapsedRealtime()` agar tidak terpengaruh perubahan jam sistem.
+     */
+    @Synchronized
+    fun getRemainingCooldownSeconds(): Int {
+        val remainingMs = cooldownUntilElapsedMs - SystemClock.elapsedRealtime()
+        if (remainingMs <= 0L) {
+            cooldownUntilElapsedMs = 0L
+            return 0
+        }
+        return ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+    }
+
+    /**
+     * Mencatat kegagalan input PIN dan menerapkan jeda bertingkat (3x = 5 dtk, 5x = 15 dtk).
+     * Mengembalikan durasi jeda dalam detik (0 jika belum mencapai ambang jeda).
+     */
+    @Synchronized
+    fun recordFailedPinAttempt(): Int {
+        consecutiveFailedAttempts += 1
+        val delayMs = when {
+            consecutiveFailedAttempts >= SECOND_COOLDOWN_THRESHOLD -> SECOND_COOLDOWN_MS
+            consecutiveFailedAttempts >= FIRST_COOLDOWN_THRESHOLD -> FIRST_COOLDOWN_MS
+            else -> 0L
+        }
+        if (delayMs > 0L) {
+            cooldownUntilElapsedMs = SystemClock.elapsedRealtime() + delayMs
+            return (delayMs / 1000L).toInt()
+        }
+        return 0
+    }
+
+    /**
+     * Mereset penghitung gagal dan jeda cooldown saat verifikasi PIN berhasil.
+     */
+    @Synchronized
+    fun resetPinCooldown() {
+        consecutiveFailedAttempts = 0
+        cooldownUntilElapsedMs = 0L
+    }
 
     /**
      * Mengekstrak host portal lowercase dari URL aktif.
@@ -120,8 +175,26 @@ object PinSecurityHelper {
     }
 
     /**
+     * Memeriksa apakah host portal sekolah sudah memiliki konfigurasi sinkronisasi (pinHash atau schoolScope)
+     * sehingga PIN bawaan pabrik "2026" dinonaktifkan otomatis untuk mencegah kebocoran siswa.
+     */
+    fun hasSyncedSchoolConfig(
+        context: Context,
+        portalHost: String?,
+        examMode: UrlClassifier.ExamMode = UrlClassifier.ExamMode.GENERIC_WEB
+    ): Boolean {
+        if (examMode == UrlClassifier.ExamMode.GOOGLE_FORM) return false
+        val normalizedHost = normalizePortalHost(portalHost) ?: return false
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val hasHash = !prefs.getString("$KEY_SYNC_HASH_PREFIX$normalizedHost", null).isNullOrEmpty()
+        val hasScope = !prefs.getString("$KEY_SYNC_SCOPE_PREFIX$normalizedHost", null).isNullOrEmpty()
+        return hasHash || hasScope
+    }
+
+    /**
      * Memverifikasi PIN Pengawas terhadap:
-     * 1. PIN lokal perangkat ("2026" atau PIN yang diubah pengawas), ATAU
+     * 1. PIN lokal perangkat (PIN bawaan "2026" otomatis ditolak bila portal sekolah sudah tersinkron
+     *    dan pengawas belum mengubah PIN lokal secara manual), ATAU
      * 2. Synced School PIN Hash milik `portalHost` (`SHA-256("SIBELAJAR_PIN_SYNC_V1:" + inputPin)`), ATAU
      * 3. PIN Darurat Harian tanggal lokal hari ini sesuai `schoolScope` host (atau scope `""` bila tanpa scope/Google Form).
      */
@@ -131,43 +204,50 @@ object PinSecurityHelper {
         portalHost: String? = null,
         examMode: UrlClassifier.ExamMode = UrlClassifier.ExamMode.GENERIC_WEB
     ): Boolean {
+        if (getRemainingCooldownSeconds() > 0) return false
         val candidate = inputPin.trim()
         if (candidate.length < MIN_PIN_LENGTH) return false
 
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         ensureDefaultPinInitialized(prefs)
 
-        // 1. Cek PIN lokal perangkat
-        val storedSalt = prefs.getString(KEY_PIN_SALT, null)
-        val storedLocalHash = prefs.getString(KEY_PIN_HASH, null)
-        if (!storedSalt.isNullOrEmpty() && !storedLocalHash.isNullOrEmpty()) {
-            val computedLocalHash = hashPinWithSalt(candidate, storedSalt)
-            if (constantTimeEquals(storedLocalHash, computedLocalHash)) {
-                return true
-            }
-        }
-
         val normalizedHost = normalizePortalHost(portalHost)
+        val storedSyncedHash = if (normalizedHost != null && examMode != UrlClassifier.ExamMode.GOOGLE_FORM) {
+            prefs.getString("$KEY_SYNC_HASH_PREFIX$normalizedHost", null)
+        } else {
+            null
+        }
+        val storedSyncedScope = if (normalizedHost != null && examMode != UrlClassifier.ExamMode.GOOGLE_FORM) {
+            prefs.getString("$KEY_SYNC_SCOPE_PREFIX$normalizedHost", null)?.trim().orEmpty()
+        } else {
+            ""
+        }
+        val isSchoolSynced = !storedSyncedHash.isNullOrEmpty() || storedSyncedScope.isNotEmpty()
+        val isLocalPinCustomized = prefs.getBoolean(KEY_LOCAL_PIN_CUSTOMIZED, false)
 
-        // 2. Cek Synced School PIN Hash terisolasi per portal host (kecuali Google Form)
-        if (normalizedHost != null && examMode != UrlClassifier.ExamMode.GOOGLE_FORM) {
-            val storedSyncedHash = prefs.getString("$KEY_SYNC_HASH_PREFIX$normalizedHost", null)
-            if (!storedSyncedHash.isNullOrEmpty() && HEX_64_REGEX.matches(storedSyncedHash)) {
-                val computedSyncedHash = sha256Hex("$SYNC_PIN_PREFIX$candidate")
-                if (constantTimeEquals(storedSyncedHash, computedSyncedHash)) {
+        // 1. Cek PIN lokal perangkat (lewati PIN bawaan "2026" jika sekolah sudah tersinkronisasi)
+        if (!isSchoolSynced || isLocalPinCustomized) {
+            val storedSalt = prefs.getString(KEY_PIN_SALT, null)
+            val storedLocalHash = prefs.getString(KEY_PIN_HASH, null)
+            if (!storedSalt.isNullOrEmpty() && !storedLocalHash.isNullOrEmpty()) {
+                val computedLocalHash = hashPinWithSalt(candidate, storedSalt)
+                if (constantTimeEquals(storedLocalHash, computedLocalHash)) {
                     return true
                 }
             }
         }
 
+        // 2. Cek Synced School PIN Hash terisolasi per portal host (kecuali Google Form)
+        if (!storedSyncedHash.isNullOrEmpty() && HEX_64_REGEX.matches(storedSyncedHash)) {
+            val computedSyncedHash = sha256Hex("$SYNC_PIN_PREFIX$candidate")
+            if (constantTimeEquals(storedSyncedHash, computedSyncedHash)) {
+                return true
+            }
+        }
+
         // 3. Cek PIN Darurat Harian 6 digit sesuai tanggal lokal hari ini
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val savedScope = if (normalizedHost != null && examMode != UrlClassifier.ExamMode.GOOGLE_FORM) {
-            prefs.getString("$KEY_SYNC_SCOPE_PREFIX$normalizedHost", null)?.trim().orEmpty()
-        } else {
-            ""
-        }
-        val expectedDailyPin = computeDailyEmergencyPin(today, savedScope)
+        val expectedDailyPin = computeDailyEmergencyPin(today, storedSyncedScope)
         return constantTimeEquals(expectedDailyPin, candidate)
     }
 
@@ -188,6 +268,7 @@ object PinSecurityHelper {
         prefs.edit()
             .putString(KEY_PIN_SALT, freshSalt)
             .putString(KEY_PIN_HASH, freshHash)
+            .putBoolean(KEY_LOCAL_PIN_CUSTOMIZED, true)
             .apply()
         return true
     }
@@ -223,6 +304,7 @@ object PinSecurityHelper {
             prefs.edit()
                 .putString(KEY_PIN_SALT, initialSalt)
                 .putString(KEY_PIN_HASH, initialHash)
+                .putBoolean(KEY_LOCAL_PIN_CUSTOMIZED, false)
                 .apply()
         }
     }

@@ -104,6 +104,26 @@
             app:iconTint="?attr/colorOnSurfaceVariant"
             app:strokeColor="@color/card_stroke_subtle" />
 
+        <!-- Aksi 5 (Opsional ROM Lama): Izinkan Lanjut Tanpa Screen Pinning oleh Pengawas -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSupervisorBypassPinning"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/supervisor_action_bypass_pinning"
+            android:textAllCaps="false"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:visibility="gone"
+            app:cornerRadius="12dp"
+            app:icon="@drawable/ic_shield_check"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="17dp"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            app:strokeColor="@color/card_stroke_subtle" />
+
         <!-- Bagian Ubah PIN Pengawas (muncul saat tombol Ubah PIN dipilih, aman di-scroll di HP kecil) -->
         <LinearLayout
             android:id="@+id/sectionChangePin"

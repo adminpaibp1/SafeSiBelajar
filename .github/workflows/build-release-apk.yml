@@ -48,7 +48,7 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF_NAME#refs/tags/}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG_NAME="v1.0.2"
+            TAG_NAME="v1.0.3"
           fi
           APK_SRC=$(find app/build/outputs/apk/standard/release -name "*.apk" | head -n 1)
           if [[ -z "$APK_SRC" ]]; then

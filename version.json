@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.0.2",
-  "apkUrl": "https://github.com/adminpaibp1/SafeSiBelajar/releases/download/v1.0.2/SafeSiBelajar-v1.0.2.apk",
-  "changelog": "• UI 100/100 setara preview: ikon vektor tajam (bebas emoji), tombol Soft Emerald, & kartu kesiapan BYOD.\n• Perbaikan false-positive Screen Pinning saat baru masuk ujian.\n• Dukungan upload berkas/foto jawaban soal & pemutaran audio Listening.\n• Penanganan ramah error server 502/503/504 & perlindungan notch top bar 38dp.\n• Auto-Update langsung ke GitHub SafeSiBelajar dengan panduan izin Android 8–14."
+  "versionCode": 4,
+  "versionName": "1.0.3",
+  "apkUrl": "https://github.com/adminpaibp1/SafeSiBelajar/releases/download/v1.0.3/SafeSiBelajar-v1.0.3.apk",
+  "changelog": "• Dynamic Trust Domain (100% White-Label anti-spoofing) & blokir cleartext HTTP di Manifest.\n• Progressive Delay PIN Pengawas offline (3x = 5 dtk, 5x = 15 dtk) + isolasi host portal di Beranda.\n• Tirai Wajib Sematkan Layar aktif menyeluruh di semua mode ujian (Portal, Google Form, & CBT Web).\n• Jam digital lokal (HH:MM) & indikator titik sinyal online/offline real-time di Top Bar 38dp."
 }

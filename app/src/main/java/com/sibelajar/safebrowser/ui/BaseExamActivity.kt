@@ -34,6 +34,7 @@ abstract class BaseExamActivity : AppCompatActivity() {
     protected var isSupervisorDialogShowing: Boolean = false
     protected var isTemporaryWifiSwitchInProgress: Boolean = false
     protected var isFileChooserInProgress: Boolean = false
+    protected var isWebPermissionRequestInProgress: Boolean = false
 
     protected var isBackBlocked: Boolean = true
         set(value) {

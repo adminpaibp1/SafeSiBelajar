@@ -1,24 +1,36 @@
 /* Copyright (c) 2026 SiBelajar Tech. All rights reserved. */
 package com.sibelajar.safebrowser.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import androidx.core.content.FileProvider
+import java.io.File
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -81,14 +93,49 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     private var isTransitioningSupervisorDialog: Boolean = false
 
     private var hasMainFrameError: Boolean = false
+    private var hasCompletedInitialPageLoad: Boolean = false
     private var isOfflineOverlayVisible: Boolean = false
     private var isUserReloadInProgress: Boolean = false
+    private var lastBlockedLinkToastElapsedMs: Long = 0L
+
+    private var connectivityManager: ConnectivityManager? = null
+    private var isNetworkCallbackRegistered: Boolean = false
+
+    private val networkStatusCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            mainHandler.post { updateNetworkIndicator(true) }
+        }
+
+        override fun onCapabilitiesChanged(
+            network: Network,
+            networkCapabilities: NetworkCapabilities
+        ) {
+            val hasInternet = networkCapabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET
+            )
+            mainHandler.post { updateNetworkIndicator(hasInternet) }
+        }
+
+        override fun onLost(network: Network) {
+            mainHandler.post { updateNetworkIndicator(isDeviceCurrentlyOnline()) }
+        }
+
+        override fun onUnavailable() {
+            mainHandler.post { updateNetworkIndicator(false) }
+        }
+    }
 
     // Melacak apakah Screen Pinning sudah pernah terkonfirmasi aktif pada sesi ini (anti false-positive saat baru masuk)
     private var hasConfirmedPinningInSession: Boolean = false
+    private var isPinningGateBypassedBySupervisor: Boolean = false
 
     // Callback upload foto/berkas jawaban untuk <input type="file"> pada Google Form / CBT
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraCaptureUri: Uri? = null
+
+    // Permintaan izin mikrofon/kamera WebRTC dari portal sekolah (Setor Hafalan / QR Login)
+    private var pendingWebPermissionRequest: PermissionRequest? = null
+    private var pendingWebPermissionResources: Array<String> = emptyArray()
 
     // Pelacak anti-freeze (Xiaomi/Oppo) untuk memastikan WINDOW_BLUR tetap terkirim saat kembali ke layar depan
     private var focusLostElapsedMs: Long = 0L
@@ -107,17 +154,65 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val callback = pendingFilePathCallback
+        val cameraUri = pendingCameraCaptureUri
         pendingFilePathCallback = null
+        pendingCameraCaptureUri = null
         isFileChooserInProgress = false
         focusLostElapsedMs = 0L
         focusBlurReportedForCurrentLoss = false
         cancelPendingFocusBlur()
 
-        val selectedUris = WebChromeClient.FileChooserParams.parseResult(
+        var selectedUris = WebChromeClient.FileChooserParams.parseResult(
             result.resultCode,
             result.data
         )
+        if ((selectedUris == null || selectedUris.isEmpty()) &&
+            result.resultCode == Activity.RESULT_OK &&
+            cameraUri != null
+        ) {
+            selectedUris = arrayOf(cameraUri)
+        }
         callback?.onReceiveValue(selectedUris)
+    }
+
+    private val webPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grantResults ->
+        val request = pendingWebPermissionRequest
+        val requestedResources = pendingWebPermissionResources
+        pendingWebPermissionRequest = null
+        pendingWebPermissionResources = emptyArray()
+        isWebPermissionRequestInProgress = false
+        focusLostElapsedMs = 0L
+        focusBlurReportedForCurrentLoss = false
+        cancelPendingFocusBlur()
+
+        if (request == null) return@registerForActivityResult
+
+        val grantedResources = requestedResources.filter { resource ->
+            when (resource) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                    grantResults[Manifest.permission.RECORD_AUDIO] == true ||
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                    grantResults[Manifest.permission.CAMERA] == true ||
+                        ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                else -> false
+            }
+        }.toTypedArray()
+
+        if (grantedResources.isNotEmpty()) {
+            runCatching { request.grant(grantedResources) }
+        } else {
+            runCatching { request.deny() }
+            Toast.makeText(this, R.string.exam_permission_denied_toast, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private val pendingFocusBlurRunnable = Runnable {
@@ -169,6 +264,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         )
 
         setupTopBarAndOverlays()
+        clearClipboardSafely()
         configureExamWebView(binding.examWebView)
 
         enterExamKioskMode()
@@ -176,8 +272,14 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         binding.examWebView.loadUrl(initialExamUrl)
     }
 
+    override fun onStart() {
+        super.onStart()
+        registerNetworkMonitor()
+    }
+
     override fun onResume() {
         super.onResume()
+        updateNetworkIndicator(isDeviceCurrentlyOnline())
         if (isOfflineOverlayVisible) {
             startOfflineAutoRetry()
         }
@@ -190,6 +292,11 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         super.onPause()
     }
 
+    override fun onStop() {
+        unregisterNetworkMonitor()
+        super.onStop()
+    }
+
     private fun resolveInitialExamUrl(targetIntent: Intent?): String? {
         val extraUrl = targetIntent?.getStringExtra(EXTRA_EXAM_URL)?.trim()
         if (!extraUrl.isNullOrEmpty()) {
@@ -200,6 +307,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
     private fun setupTopBarAndOverlays() {
         renderExamModeBadge()
+        updateNetworkIndicator(isDeviceCurrentlyOnline())
 
         // Muat ulang aman: DILARANG menghapus cache, cookies, atau IndexedDB
         binding.btnSafeReload.setOnClickListener {
@@ -223,10 +331,19 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             performSafeExit()
         }
 
-        // Pengingat sopan Screen Pinning BYOD (non-destruktif untuk HP dengan ROM tanpa pinning penuh)
+        // Pengingat sopan & Tirai Wajib Screen Pinning BYOD (non-destruktif untuk HP ROM lama via PIN Pengawas)
         binding.btnActivateScreenPinning.setOnClickListener {
             enterExamKioskMode()
             schedulePinningStatusCheck()
+        }
+
+        binding.btnPinningGateActivate.setOnClickListener {
+            enterExamKioskMode()
+            schedulePinningStatusCheck()
+        }
+
+        binding.btnPinningGateSupervisorBypass.setOnClickListener {
+            showSupervisorPinDialog()
         }
     }
 
@@ -251,11 +368,61 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         if (pinnedNow) {
             hasConfirmedPinningInSession = true
         }
-        val shouldShowReminder = isExamSessionActive &&
+        val unpinnedActive = isExamSessionActive &&
             !isExamFinished &&
             !isTemporaryWifiSwitchInProgress &&
             !pinnedNow
-        binding.bannerPinningReminder.visibility = if (shouldShowReminder) View.VISIBLE else View.GONE
+
+        val shouldShowStrictGate = unpinnedActive &&
+            !isPinningGateBypassedBySupervisor &&
+            hasWindowFocus()
+
+        binding.overlayPinningGate.visibility = if (shouldShowStrictGate) View.VISIBLE else View.GONE
+        binding.bannerPinningReminder.visibility =
+            if (unpinnedActive && !shouldShowStrictGate) View.VISIBLE else View.GONE
+    }
+
+    private fun registerNetworkMonitor() {
+        val cm = connectivityManager
+            ?: (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager).also {
+                connectivityManager = it
+            }
+        updateNetworkIndicator(isDeviceCurrentlyOnline())
+        if (cm == null || isNetworkCallbackRegistered) return
+        runCatching {
+            cm.registerDefaultNetworkCallback(networkStatusCallback)
+            isNetworkCallbackRegistered = true
+        }
+    }
+
+    private fun unregisterNetworkMonitor() {
+        val cm = connectivityManager ?: return
+        if (!isNetworkCallbackRegistered) return
+        runCatching { cm.unregisterNetworkCallback(networkStatusCallback) }
+        isNetworkCallbackRegistered = false
+    }
+
+    private fun isDeviceCurrentlyOnline(): Boolean {
+        val cm = connectivityManager
+            ?: (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager).also {
+                connectivityManager = it
+            }
+            ?: return !isOfflineOverlayVisible
+        return runCatching {
+            val activeNetwork = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(activeNetwork) ?: return@runCatching false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(!isOfflineOverlayVisible)
+    }
+
+    private fun updateNetworkIndicator(isOnline: Boolean) {
+        if (!::binding.isInitialized || isFinishing || isDestroyed) return
+        binding.viewNetworkStatusDot.setBackgroundResource(
+            if (isOnline) R.drawable.bg_status_dot_online else R.drawable.bg_status_dot_offline
+        )
+        binding.viewNetworkStatusDot.contentDescription = getString(
+            if (isOnline) R.string.exam_status_online else R.string.exam_status_offline
+        )
     }
 
     /**
@@ -273,6 +440,8 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
     /**
      * Memuat ulang WebView secara aman tanpa menyentuh IndexedDB, localStorage, atau cache PWA.
+     * Jika halaman awal gagal dimuat sejak awal (URL masih kosong / about:blank), muat ulang langsung
+     * `initialExamUrl` agar auto-retry tidak terjebak di halaman kosong.
      */
     protected fun performSafeReload(isAutoRetry: Boolean = false) {
         if (!::binding.isInitialized) return
@@ -280,7 +449,12 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             isUserReloadInProgress = true
         }
         hasMainFrameError = false
-        binding.examWebView.reload()
+        val currentWebUrl = binding.examWebView.url
+        if (!hasCompletedInitialPageLoad || currentWebUrl.isNullOrBlank() || currentWebUrl == "about:blank") {
+            binding.examWebView.loadUrl(initialExamUrl)
+        } else {
+            binding.examWebView.reload()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -356,6 +530,72 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
                 }
             }
 
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                val requestOriginUrl = request.origin?.toString()
+                val activeUrl = currentActiveUrl ?: initialExamUrl
+                val isAuthorizedOrigin =
+                    UrlClassifier.isAuthorizedPortalOrigin(activeUrl, initialExamUrl, examMode) &&
+                        (requestOriginUrl.isNullOrBlank() ||
+                            UrlClassifier.isAuthorizedPortalOrigin(
+                                requestOriginUrl,
+                                initialExamUrl,
+                                examMode
+                            ))
+
+                if (!isAuthorizedOrigin) {
+                    request.deny()
+                    return
+                }
+
+                val supportedResources = request.resources.filter { res ->
+                    res == PermissionRequest.RESOURCE_AUDIO_CAPTURE ||
+                        res == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                }
+                if (supportedResources.isEmpty()) {
+                    request.deny()
+                    return
+                }
+
+                val missingAndroidPermissions = mutableListOf<String>()
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in supportedResources &&
+                    ContextCompat.checkSelfPermission(
+                        this@ExamWebActivity,
+                        Manifest.permission.RECORD_AUDIO
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    missingAndroidPermissions.add(Manifest.permission.RECORD_AUDIO)
+                }
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in supportedResources &&
+                    ContextCompat.checkSelfPermission(
+                        this@ExamWebActivity,
+                        Manifest.permission.CAMERA
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    missingAndroidPermissions.add(Manifest.permission.CAMERA)
+                }
+
+                if (missingAndroidPermissions.isEmpty()) {
+                    request.grant(supportedResources.toTypedArray())
+                    return
+                }
+
+                runCatching { pendingWebPermissionRequest?.deny() }
+                pendingWebPermissionRequest = request
+                pendingWebPermissionResources = supportedResources.toTypedArray()
+                isWebPermissionRequestInProgress = true
+                cancelPendingFocusBlur()
+                webPermissionLauncher.launch(missingAndroidPermissions.toTypedArray())
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+                if (request == pendingWebPermissionRequest) {
+                    pendingWebPermissionRequest = null
+                    pendingWebPermissionResources = emptyArray()
+                    isWebPermissionRequestInProgress = false
+                }
+            }
+
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
@@ -363,26 +603,47 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             ): Boolean {
                 pendingFilePathCallback?.onReceiveValue(null)
                 pendingFilePathCallback = filePathCallback
+                pendingCameraCaptureUri = null
 
-                val chooserIntent = runCatching {
+                val contentIntent = runCatching {
                     fileChooserParams?.createIntent()
                 }.getOrNull() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
                 }
 
+                val acceptTypes = fileChooserParams?.acceptTypes?.joinToString(",").orEmpty()
+                val wantsImageCapture = fileChooserParams?.isCaptureEnabled == true ||
+                    acceptTypes.contains("image", ignoreCase = true)
+
+                val cameraIntent = if (wantsImageCapture &&
+                    ContextCompat.checkSelfPermission(
+                        this@ExamWebActivity,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) {
+                    createCameraCaptureIntent()
+                } else {
+                    null
+                }
+
+                val chooser = Intent.createChooser(
+                    contentIntent,
+                    getString(R.string.exam_file_chooser_title)
+                ).apply {
+                    if (cameraIntent != null) {
+                        putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+                    }
+                }
+
                 return try {
                     isFileChooserInProgress = true
                     cancelPendingFocusBlur()
-                    fileChooserLauncher.launch(
-                        Intent.createChooser(
-                            chooserIntent,
-                            getString(R.string.exam_file_chooser_title)
-                        )
-                    )
+                    fileChooserLauncher.launch(chooser)
                     true
                 } catch (_: Throwable) {
                     isFileChooserInProgress = false
+                    pendingCameraCaptureUri = null
                     pendingFilePathCallback?.onReceiveValue(null)
                     pendingFilePathCallback = null
                     false
@@ -401,6 +662,17 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
                     initialExamUrl = initialExamUrl,
                     mode = examMode
                 )
+                if (!allowed && request?.isForMainFrame == true) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastBlockedLinkToastElapsedMs > 2_500L) {
+                        lastBlockedLinkToastElapsedMs = now
+                        Toast.makeText(
+                            this@ExamWebActivity,
+                            R.string.exam_external_link_blocked,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 return !allowed
             }
 
@@ -481,12 +753,58 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
                 binding.progressExamLoad.visibility = View.GONE
                 CookieManager.getInstance().flush()
 
-                if (!hasMainFrameError) {
+                if (!hasMainFrameError && !url.isNullOrBlank() && url != "about:blank") {
+                    hasCompletedInitialPageLoad = true
                     hideOfflineRecoveryOverlay()
                 }
+                injectAntiCopySelectionCss(view)
                 checkGoogleFormCompletion(url)
             }
         }
+    }
+
+    private fun createCameraCaptureIntent(): Intent? {
+        return runCatching {
+            val photoFile = File(cacheDir, "exam_capture.jpg")
+            val photoUri = FileProvider.getUriForFile(
+                this,
+                "${packageName}.fileprovider",
+                photoFile
+            )
+            pendingCameraCaptureUri = photoUri
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }.getOrNull()
+    }
+
+    private fun clearClipboardSafely() {
+        runCatching {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                clipboard.clearPrimaryClip()
+            } else {
+                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        }
+    }
+
+    private fun injectAntiCopySelectionCss(webView: WebView?) {
+        webView ?: return
+        if (isExamFinished) return
+        val cssScript = """
+            (function() {
+              try {
+                if (document.getElementById('__sibelajar_anti_select_style')) return;
+                var style = document.createElement('style');
+                style.id = '__sibelajar_anti_select_style';
+                style.textContent = 'html, body, p, div, span, li, td, th, label, h1, h2, h3, h4 { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; } input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }';
+                (document.head || document.documentElement).appendChild(style);
+              } catch (e) {}
+            })();
+        """.trimIndent()
+        runCatching { webView.evaluateJavascript(cssScript, null) }
     }
 
     @Suppress("DEPRECATION")
@@ -500,6 +818,9 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
     private fun showOfflineRecoveryOverlay(isServerBusy: Boolean = false) {
         isOfflineOverlayVisible = true
+        if (!isServerBusy) {
+            updateNetworkIndicator(false)
+        }
         binding.tvOfflineMessage.setText(
             if (isServerBusy) R.string.offline_overlay_server_busy else R.string.offline_overlay_message
         )
@@ -509,6 +830,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
     private fun hideOfflineRecoveryOverlay() {
         isOfflineOverlayVisible = false
+        updateNetworkIndicator(true)
         binding.overlayOfflineRecovery.visibility = View.GONE
         stopOfflineAutoRetry()
     }
@@ -537,6 +859,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
         mainHandler.removeCallbacks(pinningCheckRunnable)
         exitExamKioskMode()
         binding.bannerPinningReminder.visibility = View.GONE
+        binding.overlayPinningGate.visibility = View.GONE
         binding.overlaySplitScreenWarning.visibility = View.GONE
         binding.bannerExamSubmitted.visibility = View.VISIBLE
 
@@ -585,6 +908,13 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val remainingCooldown = PinSecurityHelper.getRemainingCooldownSeconds()
+                if (remainingCooldown > 0) {
+                    pinBinding.tilSupervisorPin.error =
+                        getString(R.string.supervisor_pin_cooldown, remainingCooldown)
+                    return@setOnClickListener
+                }
+
                 val inputPin = pinBinding.etSupervisorPin.text?.toString().orEmpty()
                 val activePortalHost = PinSecurityHelper.extractPortalHost(
                     currentActiveUrl ?: initialExamUrl
@@ -596,12 +926,18 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
                         examMode = examMode
                     )
                 ) {
+                    PinSecurityHelper.resetPinCooldown()
                     pinBinding.tilSupervisorPin.error = null
                     isTransitioningSupervisorDialog = true
                     dialog.dismiss()
                     showSupervisorMenuDialog()
                 } else {
-                    pinBinding.tilSupervisorPin.error = getString(R.string.supervisor_pin_wrong)
+                    val cooldownSeconds = PinSecurityHelper.recordFailedPinAttempt()
+                    pinBinding.tilSupervisorPin.error = if (cooldownSeconds > 0) {
+                        getString(R.string.supervisor_pin_cooldown, cooldownSeconds)
+                    } else {
+                        getString(R.string.supervisor_pin_wrong)
+                    }
                 }
             }
         }
@@ -645,6 +981,16 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
 
         menuBinding.btnSupervisorWifiSettings.setOnClickListener {
             openSupervisorWifiPanel(dialog)
+        }
+
+        val canOfferPinningBypass = !isCurrentlyPinned() &&
+            !isPinningGateBypassedBySupervisor
+        menuBinding.btnSupervisorBypassPinning.visibility =
+            if (canOfferPinningBypass) View.VISIBLE else View.GONE
+        menuBinding.btnSupervisorBypassPinning.setOnClickListener {
+            isPinningGateBypassedBySupervisor = true
+            dialog.dismiss()
+            updatePinningReminderBanner()
         }
 
         menuBinding.btnSupervisorChangePin.setOnClickListener {
@@ -764,6 +1110,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             !isSupervisorDialogShowing &&
             !isTemporaryWifiSwitchInProgress &&
             !isFileChooserInProgress &&
+            !isWebPermissionRequestInProgress &&
             !isInBatteryGraceWindow() &&
             ::safeBrowserBridge.isInitialized
     }
@@ -786,6 +1133,13 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
             upgradeExamModeToSiBelajar()
         }
         isBackBlocked = true
+    }
+
+    override fun onSupervisorConfigSynced(originUrl: String) {
+        if (examMode != UrlClassifier.ExamMode.GOOGLE_FORM) {
+            upgradeExamModeToSiBelajar()
+            PortalHistoryStore.savePortalUrl(this, originUrl)
+        }
     }
 
     override fun onUnauthorizedBridgeCall(methodName: String, originUrl: String?) {
@@ -816,7 +1170,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     }
 
     override fun onExamWindowFocusChanged(hasFocus: Boolean) {
-        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress) {
+        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress || isWebPermissionRequestInProgress) {
             focusLostElapsedMs = 0L
             focusBlurReportedForCurrentLoss = false
             cancelPendingFocusBlur()
@@ -872,7 +1226,7 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     }
 
     override fun onExamPinStateChanged(isPinned: Boolean) {
-        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress) return
+        if (isTemporaryWifiSwitchInProgress || isFileChooserInProgress || isWebPermissionRequestInProgress) return
         if (isPinned) {
             hasConfirmedPinningInSession = true
         }
@@ -912,11 +1266,17 @@ open class ExamWebActivity : BaseExamActivity(), SafeBrowserBridge.BridgeCallbac
     override fun onDestroy() {
         pendingFilePathCallback?.onReceiveValue(null)
         pendingFilePathCallback = null
+        pendingCameraCaptureUri = null
+        runCatching { pendingWebPermissionRequest?.deny() }
+        pendingWebPermissionRequest = null
+        pendingWebPermissionResources = emptyArray()
         isFileChooserInProgress = false
+        isWebPermissionRequestInProgress = false
         focusLostElapsedMs = 0L
         focusBlurReportedForCurrentLoss = false
         cancelPendingFocusBlur()
         mainHandler.removeCallbacks(pinningCheckRunnable)
+        unregisterNetworkMonitor()
         stopOfflineAutoRetry()
         dismissSupervisorDialogSafely()
 

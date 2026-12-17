@@ -43,6 +43,8 @@ object AppUpdateChecker {
     const val DEFAULT_UPDATE_MANIFEST_URL =
         "https://raw.githubusercontent.com/adminpaibp1/SafeSiBelajar/main/version.json"
 
+    private const val PREFS_UPDATE_STATE = "safesibelajar_update_state"
+    private const val KEY_PENDING_APK_PATH = "pending_apk_path"
     private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     private const val APK_FILE_NAME = "SafeSiBelajar-update.apk"
     private const val CONNECT_TIMEOUT_MS = 6_000
@@ -53,6 +55,53 @@ object AppUpdateChecker {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeDownloadReceiver: BroadcastReceiver? = null
     private var activeReceiverCleanupRunnable: Runnable? = null
+
+    /**
+     * Melanjutkan pemasangan APK otomatis ketika pengguna kembali dari layar Pengaturan
+     * "Izinkan dari sumber ini" (Android 8–14) dan izin kini sudah diberikan.
+     */
+    fun resumePendingInstallIfPermitted(context: Context): Boolean {
+        val appContext = context.applicationContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !appContext.packageManager.canRequestPackageInstalls()
+        ) {
+            return false
+        }
+
+        val pendingPath = getPendingApkPath(appContext) ?: return false
+        val pendingFile = File(pendingPath)
+        if (!pendingFile.exists() || pendingFile.length() <= 0L) {
+            clearPendingApkPath(appContext)
+            return false
+        }
+
+        clearPendingApkPath(appContext)
+        return triggerApkInstall(appContext, pendingFile)
+    }
+
+    private fun savePendingApkPath(context: Context, path: String) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_UPDATE_STATE, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PENDING_APK_PATH, path)
+            .apply()
+    }
+
+    private fun getPendingApkPath(context: Context): String? {
+        return context.applicationContext
+            .getSharedPreferences(PREFS_UPDATE_STATE, Context.MODE_PRIVATE)
+            .getString(KEY_PENDING_APK_PATH, null)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun clearPendingApkPath(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_UPDATE_STATE, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PENDING_APK_PATH)
+            .apply()
+    }
 
     data class UpdateManifest(
         val versionCode: Int,
@@ -326,6 +375,7 @@ object AppUpdateChecker {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !appContext.packageManager.canRequestPackageInstalls()
             ) {
+                savePendingApkPath(appContext, apkFile.absolutePath)
                 postToMain {
                     Toast.makeText(
                         appContext,
@@ -343,6 +393,7 @@ object AppUpdateChecker {
                 return true
             }
 
+            clearPendingApkPath(appContext)
             val authority = "${appContext.packageName}.fileprovider"
             val apkUri = FileProvider.getUriForFile(appContext, authority, apkFile)
 

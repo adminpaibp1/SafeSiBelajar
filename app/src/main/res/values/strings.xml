@@ -20,7 +20,11 @@
     <string name="exam_banner_pinning_reminder">Sematkan Layar belum aktif. Aktifkan agar sesi ujian tetap aman.</string>
     <string name="exam_btn_activate_pinning">Aktifkan</string>
     <string name="exam_low_battery_format">%1$d%%</string>
+    <string name="exam_status_online">Sinyal online</string>
+    <string name="exam_status_offline">Koneksi terputus</string>
     <string name="exam_file_chooser_title">Pilih Berkas / Foto Jawaban</string>
+    <string name="exam_external_link_blocked">Tautan luar diblokir selama ujian berlangsung.</string>
+    <string name="exam_permission_denied_toast">Izin mikrofon atau kamera tidak diaktifkan.</string>
 
     <!-- Overlay Offline & Split-Screen -->
     <string name="offline_overlay_title">Koneksi Terputus Sesaat</string>
@@ -30,6 +34,10 @@
     <string name="offline_overlay_auto_retry">Mencoba menyambungkan ulang otomatis setiap 3 detik…</string>
     <string name="split_overlay_title">Layar Terbelah Terdeteksi</string>
     <string name="split_overlay_message">Tutup aplikasi kedua atau jendela melayang agar layar ujian kembali penuh dan sesi Anda tetap aman.</string>
+    <string name="pinning_gate_title">Sematkan Layar Diperlukan</string>
+    <string name="pinning_gate_message">Untuk menjaga kejujuran ujian sekolah, tekan Aktifkan di bawah lalu pilih "Sematkan / Izinkan" pada dialog sistem Android.</string>
+    <string name="pinning_gate_btn_activate">Aktifkan Sematkan Layar</string>
+    <string name="pinning_gate_btn_proctor">Bantuan Pengawas (ROM Lama)</string>
 
     <!-- Dialog PIN & Menu Pengawas -->
     <string name="supervisor_pin_title">Verifikasi PIN Pengawas</string>
@@ -37,6 +45,7 @@
     <string name="supervisor_pin_date_hint">Tips: Pastikan tanggal perangkat akurat bila menggunakan PIN Darurat Harian.</string>
     <string name="supervisor_pin_hint">PIN Pengawas</string>
     <string name="supervisor_pin_wrong">PIN Pengawas tidak sesuai. Silakan coba lagi.</string>
+    <string name="supervisor_pin_cooldown">Terlalu banyak percobaan salah. Tunggu %1$d detik.</string>
     <string name="supervisor_pin_btn_verify">Verifikasi</string>
     <string name="supervisor_btn_cancel">Batal</string>
     <string name="supervisor_menu_title">Menu Darurat Pengawas</string>
@@ -46,6 +55,7 @@
     <string name="supervisor_action_wifi_settings">Atur Wi-Fi / Hotspot Darurat</string>
     <string name="supervisor_wifi_unavailable">Panel pengaturan Wi-Fi tidak tersedia di perangkat ini.</string>
     <string name="supervisor_action_change_pin">Ubah PIN Pengawas</string>
+    <string name="supervisor_action_bypass_pinning">Izinkan Lanjut Tanpa Pin (ROM Lama)</string>
     <string name="supervisor_new_pin_hint">PIN Baru (minimal 4 digit angka)</string>
     <string name="supervisor_confirm_pin_hint">Ulangi PIN Baru</string>
     <string name="supervisor_btn_save_pin">Simpan PIN Baru</string>
@@ -87,6 +97,8 @@
     <string name="launcher_pin_change_title">Ubah PIN Pengawas</string>
     <string name="launcher_pin_change_desc">Masukkan PIN baru minimal 4 digit angka. PIN disimpan aman menggunakan hash SHA-256.</string>
     <string name="launcher_qr_invalid_result">QR Code tidak berisi tautan ujian HTTPS atau deep-link SafeSiBelajar yang valid.</string>
+    <string name="launcher_qr_login_card_redirect">QR Kartu Login Siswa terdeteksi! Membuka Portal Sekolah untuk masuk…</string>
+    <string name="launcher_qr_login_card_need_portal">QR ini adalah Kartu Login Siswa. Pindai QR Portal Sekolah terlebih dahulu, lalu pindai kartu login di halaman masuk.</string>
 
     <string name="qr_title">Pindai QR Code Ujian</string>
     <string name="qr_subtitle">Arahkan kamera ke QR Code portal sekolah atau Google Form dari pengawas.</string>
@@ -104,7 +116,7 @@
     <string name="privacy_uupdp_heading">Komitmen Privasi &amp; Keamanan BYOD (UU PDP)</string>
     <string name="privacy_uupdp_body">SafeSiBelajar dirancang khusus untuk perangkat pribadi siswa (BYOD). Aplikasi ini hanya mengunci fokus layar saat ujian berlangsung menggunakan Screen Pinning bawaan Android.\n\nSafeSiBelajar tidak pernah membaca foto, galeri, kontak, berkas penyimpanan, maupun lokasi Anda. Aplikasi ini tidak menggunakan MDM atau Device Owner sehingga aman dicopot kapan saja setelah ujian selesai.</string>
     <string name="privacy_permissions_heading">Izin Minimalis yang Digunakan</string>
-    <string name="privacy_permissions_body">• Internet: Memuat halaman ujian SiBelajar, Google Form, atau CBT sekolah.\n• Kamera: Khusus memindai QR Code ujian secara 100% offline.\n• Anti-Overlay: Mencegah jendela melayang mengganggu layar ujian.</string>
+    <string name="privacy_permissions_body">• Internet &amp; Status Sinyal: Memuat halaman ujian SiBelajar, Google Form, atau CBT sekolah serta menampilkan indikator sinyal online/offline di layar ujian.\n• Kamera: Memindai QR Code portal ujian &amp; kartu login di portal sekolah secara lokal.\n• Mikrofon (Opsional): Khusus saat siswa menekan rekam Setor Hafalan di portal sekolah (tidak pernah merekam di latar belakang).\n• Anti-Overlay: Mencegah jendela melayang mengganggu layar ujian.</string>
     <string name="privacy_copyright_heading">Hak Cipta &amp; Lisensi Resmi</string>
     <string name="privacy_copyright_body">© 2026 SiBelajar Tech. All rights reserved.\nSafeSiBelajar — Pendamping Ujian Aman Anti-Lag.</string>
     <string name="privacy_btn_close">Mengerti</string>
